@@ -380,6 +380,7 @@ function loadPhone() {
     $('#pubnote').textContent = r.public ? '外網通道：已開啟。' : '外網通道：沒有開，手機 App 在外面會連不到。';
   }).catch(() => { phoneLoaded = false; });
 }
+setInterval(() => { if (!APP && S && !S.readonly && !document.hidden) loadPhone(); }, 30000);
 </script>
 </body>
 </html>
