@@ -272,6 +272,7 @@ let posts = [], postsFor = null, postsAt = 0, fPlat = 'all', fSort = 'new', open
 function trend(b) {
   if (!b.prev_week || b.prev_week.views < 100 || b.prev_week.posts < 5) return null;      // too little history: a % would mislead
   const d = Math.round((b.week.views - b.prev_week.views) / b.prev_week.views * 100);
+  if (Math.abs(d) < 3) return el('span', 'note', ' 持平');
   return el('span', d >= 0 ? 'up' : 'down', (d >= 0 ? ' ▲' : ' ▼') + Math.abs(d) + '%');
 }
 function todayText(b) {
