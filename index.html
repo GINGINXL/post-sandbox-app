@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="發文沙盒">
+<meta name="theme-color" content="#141a33">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<title>BOSSTALK 發文沙盒</title>
+<style>
+:root{--bg:#141a33;--card:#1d2548;--card2:#232d57;--line:#34407a;--gold:#d6aa48;--text:#eef0fa;--mute:#9aa3c7;
+  --ok:#4ccf84;--bad:#f0605f;--warn:#f2b445;--info:#58b4ee;--off:#6c7391}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;-webkit-text-size-adjust:100%}
+body{padding:env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 24px)}
+main{max-width:860px;margin:0 auto;padding:0 12px}
+header{position:sticky;top:0;z-index:5;background:rgba(20,26,51,.96);border-bottom:2px solid var(--gold);padding:8px 12px;display:flex;align-items:center;gap:10px}
+header img{width:32px;height:32px;border-radius:8px}
+header h1{font-size:16px;margin:0;flex:1;letter-spacing:.5px}
+#conn{font-size:12px;color:var(--mute);text-align:right;line-height:1.3}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--off);margin-right:5px;vertical-align:middle}
+.dot.ok{background:var(--ok)}.dot.bad{background:var(--bad)}.dot.warn{background:var(--warn)}.dot.info{background:var(--info)}
+.dot.live{animation:pulse 1.6s infinite}
+@keyframes pulse{50%{opacity:.35}}
+h2{font-size:14px;color:var(--gold);margin:20px 0 8px;letter-spacing:1px}
+#banner{display:none;background:#5a2030;border:1px solid var(--bad);border-radius:8px;padding:8px 10px;margin-top:10px;font-size:13px}
+#stage{position:relative;margin-top:12px;border:2px solid var(--gold);border-radius:8px;overflow:hidden;background:#1a213e;aspect-ratio:3/2}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}
+.tag{position:absolute;transform:translateX(-50%);font-size:clamp(9px,2.5vw,12px);line-height:1.2;background:rgba(12,15,30,.82);
+  border:1px solid var(--line);border-radius:4px;padding:1px 4px;white-space:nowrap;cursor:pointer;color:var(--text)}
+.tag .dot{width:6px;height:6px;margin-right:3px}
+.note{font-size:12px;color:var(--mute);margin:6px 2px 0}
+#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.card{scroll-margin-top:70px}
+body.ro .ctl{display:none!important}
+#robadge{display:none;font-size:11px;border:1px solid var(--gold);color:var(--gold);border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:middle}
+body.ro #robadge{display:inline-block}
+.card.hl{border-color:var(--gold);box-shadow:0 0 0 2px rgba(214,170,72,.35)}
+.card .top{display:flex;align-items:center;gap:6px}
+.card .name{font-weight:600;flex:1}
+.card .user{color:var(--mute);font-size:12px;font-weight:400}
+.card .stage{font-size:14px;margin-top:4px}
+.card .detail{font-size:13px;color:var(--mute);margin-top:2px;word-break:break-word;white-space:pre-wrap}
+.card a{color:var(--info)}
+button{font:inherit;font-size:13px;color:var(--text);background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer}
+button:disabled{opacity:.5}
+button.on{border-color:var(--ok);color:var(--ok)}button.off{border-color:var(--warn);color:var(--warn)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:13px;background:var(--card)}
+th,td{padding:7px 9px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--mute);font-weight:500;background:var(--card2)}
+td.wrap{white-space:normal;min-width:160px}
+tr:last-child td{border-bottom:0}
+#events{background:var(--card);border:1px solid var(--line);border-radius:10px;max-height:260px;overflow:auto}
+#events div{padding:7px 10px;border-bottom:1px solid var(--line);font-size:13px}
+#events div:last-child{border-bottom:0}
+#events time{color:var(--mute);margin-right:6px;font-variant-numeric:tabular-nums}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+select{font:inherit;font-size:14px;background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.pv{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px}
+.pv h3{margin:0 0 6px;font-size:14px}
+.pv pre,#dryout{white-space:pre-wrap;word-break:break-word;font:13px/1.55 -apple-system,"PingFang TC",sans-serif;margin:0}
+.pv .sub{color:var(--mute);font-size:12px;margin-top:6px}
+.slides{display:flex;gap:6px;overflow-x:auto;margin-top:8px}
+.slides img{height:190px;border-radius:6px;border:1px solid var(--line)}
+#dryout{background:#0e1226;border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:8px;font-family:ui-monospace,Menlo,monospace;font-size:12px;display:none}
+#qr{background:#fff;border-radius:8px;width:170px;height:170px;display:block}
+.url{font-size:12px;color:var(--mute);word-break:break-all;user-select:all}
+@media (prefers-reduced-motion:reduce){.dot.live{animation:none}}
+</style>
+</head>
+<body>
+<header>
+  <img src="icon.png" alt="">
+  <h1>BOSSTALK 發文沙盒<span id="robadge">外網唯讀</span></h1>
+  <div id="conn"><span class="dot" id="conndot"></span><span id="conntext">連線中…</span><br><span id="clock"></span></div>
+</header>
+<main>
+  <div id="banner"></div>
+  <div id="pair" class="pv" style="display:none"><h3>先配對一次</h3>
+    <div class="note" style="margin:0 0 8px">在電腦的發文沙盒頁面最下面，用手機相機掃「手機 App」的 QR Code。或把那個連結貼在這裡：</div>
+    <div class="row"><input id="pairin" placeholder="貼上連結或配對碼" style="flex:1;min-width:0;font:inherit;padding:7px 9px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--text)"><button id="pairgo">配對</button></div></div>
+  <div id="stage"><canvas id="cv" width="240" height="160"></canvas></div>
+  <p class="note">動畫只是把狀態畫出來，真實狀態以下面的文字和表格為準。點機器人可以跳到它的狀態卡。</p>
+
+  <h2>機器人狀態</h2>
+  <div id="cards"></div>
+
+  <h2>即時動態</h2>
+  <div id="events"></div>
+  <p class="note">沙盒開著的時候，每 10 秒比對一次，有變化才記一筆。</p>
+
+  <h2>排程工作</h2>
+  <div class="scroll"><table id="jobs"></table></div>
+  <p class="note ctl">暫停＝這個工作之後不會自動執行；已經排進 Buffer 的貼文不受影響。</p>
+
+  <h2>稿件預覽</h2>
+  <div class="row"><select id="pvdate"></select>
+    <button class="ctl" data-dry="threads">試跑 Threads</button><button class="ctl" data-dry="x">試跑 X</button><button class="ctl" data-dry="ig">試跑 IG</button></div>
+  <p class="note ctl">試跑只用稿件副本檢查內容和排定時間，不會發文，也不會動到正式資料。</p>
+  <pre id="dryout"></pre><div class="slides" id="dryslides"></div>
+  <div id="preview"></div>
+
+  <h2>近 10 天紀錄</h2>
+  <div class="scroll"><table id="hist"></table></div>
+
+  <div class="ctl">
+  <h2>用手機開</h2>
+  <div class="row" style="align-items:flex-start">
+    <img id="qr" alt="在家用的 QR Code">
+    <div style="flex:1;min-width:200px"><b>在家（同一個 Wi‑Fi）：可看可控制</b><div class="note" style="margin-top:2px">掃 QR Code 或開下面的連結。Safari 按「分享 → 加入主畫面」就像 App。連結含通行碼，不要外流。</div><div id="urls"></div></div>
+  </div>
+  <div class="row" style="align-items:flex-start;margin-top:14px">
+    <img id="qrapp" alt="手機 App 的 QR Code" style="background:#fff;border-radius:8px;width:170px;height:170px;display:none">
+    <div style="flex:1;min-width:200px"><b>手機 App（出門也能看，只能看）</b><div class="note" style="margin-top:2px">手機相機掃這個 → 開啟後 iPhone 按「分享 → 加入主畫面」，Android 按「安裝應用程式」。之後直接點桌面圖示，網址固定不會換。只需要掃這一次。</div><div id="appurl" class="url"></div><div class="note" id="pubnote"></div></div>
+  </div>
+  </div>
+</main>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const STATIONS = {writer:[34,84], publisher:[94,84], reporter:[154,84], analyst:[210,84], threads:[48,140], x:[120,140], ig:[192,140]};
+const ROWS = ['writer','publisher','reporter','analyst','threads','x','ig'];
+const LIGHT = {sent:'ok', done:'ok', error:'bad', skipped:'bad', overdue:'warn', paused:'', idle:'', none:'', waiting_draft:'warn', draft_ready:'info', scheduled:'info', working:'info'};
+const BUBBLE = {
+  ok:   ['.....','....#','#..#.','.##..','.....'], bang: ['..#..','..#..','..#..','.....','..#..'],
+  mail: ['#####','##.##','#.#.#','#...#','#####'], clock:['.###.','#.#.#','#.##.','#...#','.###.'],
+  pause:['.....','.#.#.','.#.#.','.#.#.','.....'], dots: ['.....','.....','#.#.#','.....','.....'],
+  pen:  ['....#','...#.','..#..','.#...','#....']};
+const STAGE_BUBBLE = {sent:['ok','#2e9e60'], done:['ok','#2e9e60'], error:['bang','#d84444'], skipped:['bang','#d84444'], overdue:['bang','#c98a1a'],
+  paused:['pause','#6c7391'], waiting_draft:['dots','#6c7391'], draft_ready:['mail','#2f7fc0'], scheduled:['clock','#2f7fc0'], working:['pen','#2f7fc0']};
+let S = null, selected = null, lastOk = 0;
+// Phone-app mode: this same page hosted as a static app (github.io). It finds the Mac through endpoint.json
+// and talks to the read-only API with the pairing code kept on the phone.
+const APP = location.hostname.endsWith('github.io');
+const REPO = 'GINGINXL/post-sandbox-app';
+let API = '', TOK = '', lastFind = 0;
+if (APP) {
+  const k = new URLSearchParams(location.search).get('k');
+  try { if (k) localStorage.setItem('bts_k', k); TOK = k || localStorage.getItem('bts_k') || ''; } catch (e) { TOK = k || ''; }
+  if (!/iPhone|iPad|iPod/.test(navigator.userAgent)) { const m = document.createElement('link'); m.rel = 'manifest'; m.href = 'manifest.webmanifest'; document.head.append(m); }
+}
+const api = (p) => fetch(API + p, APP ? {headers: {'X-BTS-Token': TOK}, cache: 'no-store'} : {credentials: 'same-origin'});
+const asset = (p) => APP ? API + p + (p.includes('?') ? '&' : '?') + 'k=' + encodeURIComponent(TOK) : p;
+async function findEndpoint() {            // newest address first (GitHub API, no deploy delay), then the copy next to the app
+  lastFind = Date.now();
+  for (const u of ['https://api.github.com/repos/' + REPO + '/contents/endpoint.json', 'endpoint.json?t=' + Date.now()]) {
+    try {
+      const r = await fetch(u, {cache: 'no-store', headers: u.startsWith('https://api') ? {Accept: 'application/vnd.github.raw+json'} : {}});
+      if (!r.ok) continue;
+      const j = await r.json();
+      if (/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(j.url || '')) { if (j.url !== API) { API = j.url; loadArt(); } return true; }
+    } catch (e) {}
+  }
+  return false;
+}
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- scene ----------
+const cv = $('#cv'), ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false;
+const bg = new Image(), sheet = new Image();
+function loadArt() { bg.src = asset('/assets/scene.png'); sheet.src = asset('/assets/sprites.png'); }
+if (!APP) loadArt();
+function sceneBots() {            // one robot per station: workers + the first active account's platform bots
+  const m = {}; if (!S) return m;
+  for (const b of S.bots) if (STATIONS[b.role] && !m[b.role]) m[b.role] = b;
+  return m;
+}
+function draw(ts) {
+  if (bg.complete && bg.naturalWidth) ctx.drawImage(bg, 0, 0); else { ctx.fillStyle = '#1a213e'; ctx.fillRect(0, 0, 240, 160); }
+  const m = sceneBots();
+  for (const role of ROWS) {
+    const b = m[role]; if (!b || !sheet.complete || !sheet.naturalWidth) continue;
+    let [x, y] = STATIONS[role], frame = Math.floor(ts / 800) % 2, grey = 0;
+    const st = b.stage;
+    if (st === 'paused') { frame = 4; grey = 1; }
+    else if (st === 'working') frame = 2 + Math.floor(ts / 220) % 2;
+    else if (st === 'scheduled' && !reduce) { const p = (ts / 3000) % 2; x += Math.round((p < 1 ? p : 2 - p) * 14); frame = Math.floor(ts / 260) % 2; }
+    else if (st === 'error' || st === 'skipped') frame = 0;
+    const row = ROWS.indexOf(role) * 2 + grey;
+    ctx.drawImage(sheet, frame * 16, row * 20, 16, 20, x - 8, y - 20, 16, 20);
+    const bub = STAGE_BUBBLE[st];
+    if (bub) {
+      const bx = x + 5, by = y - 30 + ((st === 'error' || st === 'skipped') && !reduce ? Math.floor(ts / 300) % 2 : 0);
+      ctx.fillStyle = '#10121f'; ctx.fillRect(bx - 1, by - 1, 9, 9);
+      ctx.fillStyle = '#fff'; ctx.fillRect(bx, by, 7, 7);
+      ctx.fillStyle = bub[1];
+      BUBBLE[bub[0]].forEach((r, gy) => [...r].forEach((c, gx) => { if (c === '#') ctx.fillRect(bx + 1 + gx, by + 1 + gy, 1, 1); }));
+    }
+  }
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+function renderTags() {
+  const stage = $('#stage'); stage.querySelectorAll('.tag').forEach(t => t.remove());
+  const m = sceneBots();
+  for (const role of ROWS) {
+    const b = m[role]; if (!b) continue;
+    const t = el('div', 'tag'); const d = el('span', 'dot ' + (LIGHT[b.stage] || '')); t.append(d, b.name.replace(' 機器人', '').replace('機器人', ''));
+    t.style.left = (STATIONS[role][0] / 240 * 100) + '%'; t.style.top = ((STATIONS[role][1] + 2) / 160 * 100) + '%';
+    t.onclick = () => focusCard(b.id); stage.append(t);
+  }
+}
+cv.addEventListener('click', (e) => {
+  const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 240, y = (e.clientY - r.top) / r.height * 160, m = sceneBots();
+  let best = null, bd = 30;
+  for (const role of ROWS) { if (!m[role]) continue; const d = Math.hypot(STATIONS[role][0] - x, STATIONS[role][1] - 10 - y); if (d < bd) { bd = d; best = m[role]; } }
+  if (best) focusCard(best.id);
+});
+function focusCard(id) { selected = id; renderCards(); const c = document.getElementById('card-' + id); if (c) c.scrollIntoView({behavior: reduce ? 'auto' : 'smooth', block: 'center'}); }
+
+// ---------- helpers ----------
+const hm = (iso) => iso ? new Date(iso).toLocaleTimeString('zh-TW', {hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Taipei'}) : '—';
+const md = (iso) => iso ? new Date(iso).toLocaleString('zh-TW', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Taipei'}) : '—';
+function cronText(c) {
+  const m = /^(\d+) (\d+) \* \* (\*|\d)$/.exec(c || ''); if (!m) return c || '';
+  const t = String(m[2]).padStart(2, '0') + ':' + String(m[1]).padStart(2, '0');
+  return m[3] === '*' ? '每天 ' + t : '每週' + '日一二三四五六'[+m[3] % 7] + ' ' + t;
+}
+const RESULT = {ok: '成功', error: '失敗', delivery_failed: '有執行，通知沒送到'};
+const STATUS = {sent: '已發出', scheduled: '已排程', error: '失敗', overdue: '逾時未確認', none: '已停用'};
+function link(url, text) { if (!/^https?:\/\//.test(url || '')) return null; const a = el('a', '', text); a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a; }
+function countdown(iso) { const s = Math.round((new Date(iso) - Date.now()) / 1000); if (s <= 0) return ''; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return '（還有 ' + (h ? h + ' 小時 ' : '') + m + ' 分）'; }
+async function post(path, body) {
+  const r = await fetch(path, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-BTS': '1'}, body: JSON.stringify(body), credentials: 'same-origin'});
+  return r.json();
+}
+
+// ---------- cards ----------
+function renderCards() {
+  const box = $('#cards'); box.textContent = '';
+  for (const b of S.bots) {
+    const c = el('div', 'card' + (selected === b.id ? ' hl' : '')); c.id = 'card-' + b.id;
+    const top = el('div', 'top'), name = el('div', 'name', b.name + ' ');
+    if (b.user) name.append(el('span', 'user', '@' + b.user));
+    top.append(name);
+    if (['threads', 'x', 'ig'].includes(b.role)) {
+      const btn = el('button', 'ctl ' + (b.on ? 'on' : 'off'), b.on ? '開啟中' : '已關閉');
+      btn.onclick = async () => {
+        const p = b.role, turnOn = !b.on;
+        if (!turnOn && !confirm(`要關掉 ${b.name} 嗎？\n關掉後不會排程新貼文；已經排進 Buffer 的不受影響。`)) return;
+        btn.disabled = true; const r = await post('/api/switch', {platform: p, on: turnOn}); if (!r.ok) alert(r.error || '失敗'); refresh();
+      };
+      top.append(btn);
+    } else if (b.job_id) {
+      const paused = b.stage === 'paused', btn = el('button', 'ctl ' + (paused ? 'off' : 'on'), paused ? '恢復' : '暫停');
+      btn.onclick = () => jobAction(b.job_id, paused ? 'resume' : 'pause', b.name, btn);
+      top.append(btn);
+    }
+    c.append(top);
+    const st = el('div', 'stage'); st.append(el('span', 'dot ' + (LIGHT[b.stage] || '') + (b.stage === 'scheduled' || b.stage === 'working' ? ' live' : '')), b.stage_text); c.append(st);
+    let detail = b.detail || '';
+    if (b.stage === 'scheduled' && b.post && b.post.due) detail += countdown(b.post.due);
+    if (detail) c.append(el('div', 'detail', detail));
+    if (b.output) c.append(el('div', 'detail', '最近輸出：\n' + b.output));
+    const a = link(b.link, '看貼文 ↗'); if (a) { const d = el('div', 'detail'); d.append(a); c.append(d); }
+    box.append(c);
+  }
+  for (const p of S.extra_posts || []) {
+    const c = el('div', 'card'); c.append(el('div', 'name', `其他貼文（${p.platform.toUpperCase()} ${p.kind}）`));
+    const st = el('div', 'stage'); st.append(el('span', 'dot ' + (LIGHT[p.status] || '')), (STATUS[p.status] || p.status) + ' ' + (p.due_hm || '')); c.append(st);
+    const a = link(p.link, '看貼文 ↗'); if (a) { const d = el('div', 'detail'); d.append(a); c.append(d); }
+    box.append(c);
+  }
+}
+async function jobAction(id, action, name, btn) {
+  if (action === 'pause' && !confirm(`要暫停「${name}」嗎？\n暫停後它不會自動執行，直到你按恢復。`)) return;
+  btn.disabled = true; const r = await post('/api/job', {id, action}); if (!r.ok) alert(r.error || '失敗'); refresh();
+}
+function renderJobs() {
+  const t = $('#jobs'); t.textContent = '';
+  const h = el('tr'); ['工作', '時間', '上次執行', '結果', '下次', '狀態', ''].forEach(x => h.append(el('th', '', x))); t.append(h);
+  for (const j of S.jobs) {
+    const r = el('tr');
+    r.append(el('td', '', j.name + (j.uses_model ? '（用 AI）' : '')), el('td', '', cronText(j.schedule)), el('td', '', md(j.last_run_at)));
+    const res = el('td', 'wrap'); res.append(el('span', 'dot ' + (j.last_status === 'ok' ? 'ok' : j.last_status ? 'bad' : '')), RESULT[j.last_status] || j.last_status || '—');
+    if (j.last_status !== 'ok' && j.last_error) res.append(el('div', 'note', j.last_error)); r.append(res);
+    r.append(el('td', '', j.paused ? '—' : md(j.next_run_at)), el('td', '', j.paused ? '已暫停' : j.running ? '執行中' : '排程中'));
+    const b = el('button', 'ctl ' + (j.paused ? 'off' : 'on'), j.paused ? '恢復' : '暫停'); b.onclick = () => jobAction(j.id, j.paused ? 'resume' : 'pause', j.name, b);
+    const td = el('td'); td.append(b); r.append(td); t.append(r);
+  }
+}
+function renderEvents() {
+  const box = $('#events'); box.textContent = '';
+  if (!S.events.length) { box.append(el('div', '', '目前還沒有變化紀錄。')); return; }
+  for (const e of S.events) { const d = el('div'); const tm = el('time', '', md(e.t)); d.append(el('span', 'dot ' + (e.kind === 'info' ? 'info' : e.kind)), tm, e.text); box.append(d); }
+}
+function renderHist() {
+  const t = $('#hist'); t.textContent = '';
+  const h = el('tr'); ['日期', '平台', '類型', '時間', '狀態', '連結'].forEach(x => h.append(el('th', '', x))); t.append(h);
+  if (!S.history.length) { const r = el('tr'); const td = el('td', '', '沒有紀錄'); td.colSpan = 6; r.append(td); t.append(r); }
+  for (const p of S.history) {
+    const r = el('tr');
+    r.append(el('td', '', p.date.slice(5)), el('td', '', {threads: 'Threads', x: 'X', ig: 'IG'}[p.platform] || p.platform), el('td', '', p.kind || p.topic || '—'), el('td', '', p.due_hm || '—'));
+    const s = el('td'); s.append(el('span', 'dot ' + (LIGHT[p.status] || '')), STATUS[p.status] || p.status); if (p.note) s.append(el('div', 'note', p.note)); r.append(s);
+    const l = el('td'); const a = link(p.link, '開啟 ↗'); l.append(a || '—'); r.append(l); t.append(r);
+  }
+}
+function renderDates() {
+  const sel = $('#pvdate'), cur = sel.value, want = S.preview_dates.join(',');
+  if (sel.dataset.v === want) return; sel.dataset.v = want; sel.textContent = '';
+  for (const d of S.preview_dates) { const o = el('option', '', `${d.slice(0, 4)}/${d.slice(4, 6)}/${d.slice(6)} 的稿件`); o.value = d; sel.append(o); }
+  if (cur && S.preview_dates.includes(cur)) sel.value = cur;
+  loadPreview();
+}
+async function loadPreview() {
+  const d = $('#pvdate').value, box = $('#preview'); if (!d) { box.textContent = ''; box.append(el('p', 'note', '還沒有任何稿件。')); return; }
+  const r = await (await api('/api/preview?date=' + d)).json(); box.textContent = '';
+  if (r.error) { box.append(el('p', 'note', r.error)); return; }
+  for (const a of r.accounts) {
+    const t = a.threads, p1 = el('div', 'pv'); p1.append(el('h3', '', `Threads @${a.user}`), el('pre', '', t.text));
+    if (t.reply) p1.append(el('div', 'sub', '自己接的第二則：'), el('pre', '', t.reply));
+    p1.append(el('div', 'sub', `${t.chars} 字 · 預定 ${t.local_time} · 主題 ${t.topic || '—'}${t.topic_tag ? ' · 標籤 ' + t.topic_tag : ''}${t.rumor ? ' · 未證實消息' : ''}`)); box.append(p1);
+    if (a.x) { const p = el('div', 'pv'); p.append(el('h3', '', `X @${a.user}`), el('pre', '', a.x.text), el('div', 'sub', `類型 ${a.x.kind || '—'} · 主題 ${a.x.topic || '—'}`)); box.append(p); }
+    if (a.ig) {
+      const p = el('div', 'pv'); p.append(el('h3', '', `IG 輪播 @${a.user}（版型 ${a.ig.style || '—'}）`), el('pre', '', a.ig.caption));
+      if (a.ig.slides.length) { const s = el('div', 'slides'); for (const u of a.ig.slides) { const i = el('img'); i.src = asset(u); i.loading = 'lazy'; i.alt = 'IG 圖'; s.append(i); } p.append(s); }
+      else p.append(el('div', 'sub', '這一天還沒有產出 IG 圖片。'));
+      box.append(p);
+    }
+  }
+}
+$('#pvdate').onchange = loadPreview;
+document.querySelectorAll('[data-dry]').forEach(b => b.onclick = async () => {
+  const d = $('#pvdate').value, out = $('#dryout'), sl = $('#dryslides'); if (!d) return;
+  b.disabled = true; out.style.display = 'block'; out.textContent = '試跑中…（不會發文）'; sl.textContent = '';
+  try {
+    const r = await post('/api/dryrun', {date: d, platform: b.dataset.dry});
+    out.textContent = r.ok ? `試跑結果（${r.seconds} 秒，${r.exit_code === 0 ? '正常結束' : '有問題'}）\n\n${r.output || '（沒有輸出）'}` : (r.error || '失敗');
+    for (const u of (r.slides || [])) { const i = el('img'); i.src = u + '?t=' + Date.now(); i.alt = '試跑產出的 IG 圖'; sl.append(i); }
+  } catch (e) { out.textContent = '試跑失敗：連不到沙盒'; }
+  b.disabled = false;
+});
+
+// ---------- polling ----------
+async function refresh() {
+  if (APP && !TOK) { pairing(true); setConn('bad', '還沒配對'); return; }
+  if (APP && !API && !(await findEndpoint())) { setConn('bad', '找不到電腦的位址'); return; }
+  try {
+    const r = await api('/api/state');
+    if (r.status === 401) { setConn('bad', APP ? '配對碼不對，請重新掃一次' : '通行碼失效，請重新掃 QR Code'); if (APP) pairing(true); return; }
+    if (!r.ok) throw new Error('http ' + r.status);
+    pairing(false);
+    S = await r.json(); lastOk = Date.now(); document.body.classList.toggle('ro', !!S.readonly); if (!S.readonly && !phoneLoaded) loadPhone();
+    renderTags(); renderCards(); renderJobs(); renderEvents(); renderHist(); renderDates();
+    setConn('ok', '即時更新中');
+    const ban = $('#banner'), bad = S.bots.filter(b => ['error', 'skipped', 'overdue'].includes(b.stage));
+    const msgs = bad.map(b => `${b.name}：${b.stage_text}`); if (S.live.error) msgs.push(S.live.error);
+    ban.style.display = msgs.length ? 'block' : 'none'; ban.textContent = msgs.length ? '需要注意 → ' + msgs.join('；') : '';
+  } catch (e) {
+    setConn('bad', lastOk ? '連不到電腦，上次更新 ' + hm(new Date(lastOk).toISOString()) : (APP ? '連不到電腦（Mac 睡著或沙盒沒開）' : '連不到沙盒'));
+    if (APP && Date.now() - lastFind > 60000) findEndpoint();      // the address changes when the sandbox restarts
+  }
+}
+function pairing(show) {
+  const p = $('#pair'); p.style.display = show ? 'block' : 'none';
+}
+$('#pairgo').onclick = () => {
+  let v = $('#pairin').value.trim(); const m = /[?&]k=([^&#\s]+)/.exec(v); if (m) v = decodeURIComponent(m[1]);
+  if (!v) return; TOK = v; try { localStorage.setItem('bts_k', v); } catch (e) {} loadArt(); refresh();
+};
+function setConn(cls, text) { $('#conndot').className = 'dot ' + cls + (cls === 'ok' ? ' live' : ''); $('#conntext').textContent = text; }
+setInterval(() => { $('#clock').textContent = '台北 ' + new Date().toLocaleTimeString('zh-TW', {hour12: false, timeZone: 'Asia/Taipei'}); }, 1000);
+setInterval(() => { if (!document.hidden) refresh(); }, 5000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+refresh();
+let phoneLoaded = false;
+function loadPhone() {
+  phoneLoaded = true;
+  fetch('/api/phone', {credentials: 'same-origin'}).then(r => r.json()).then(r => {
+    const box = $('#urls'); box.textContent = ''; for (const u of r.urls) box.append(el('div', 'url', u));
+    if (r.urls.length) $('#qr').src = '/qr.svg'; else $('#qr').style.display = 'none';
+    if (r.app) { $('#qrapp').src = '/qr.svg?which=app'; $('#qrapp').style.display = 'block'; $('#appurl').textContent = r.app; }
+    $('#pubnote').textContent = r.public ? '外網通道：已開啟。' : '外網通道：沒有開，手機 App 在外面會連不到。';
+  }).catch(() => { phoneLoaded = false; });
+}
+</script>
+</body>
+</html>
