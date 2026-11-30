@@ -6,11 +6,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="發文沙盒">
+<meta name="apple-mobile-web-app-title" content="BBTV">
 <meta name="theme-color" content="#141a33">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<title>BOSSTALK 發文沙盒</title>
+<title>BBTV 發文機器人觀測</title>
 <style>
 :root{--bg:#141a33;--card:#1d2548;--card2:#232d57;--line:#34407a;--gold:#d6aa48;--text:#eef0fa;--mute:#9aa3c7;
   --ok:#4ccf84;--bad:#f0605f;--warn:#f2b445;--info:#58b4ee;--off:#6c7391}
@@ -116,13 +116,13 @@ input.txtin{flex:1;min-width:0;font:inherit;padding:7px 9px;border-radius:8px;bo
 <body>
 <header>
   <img src="icon.png" alt="">
-  <h1>BOSSTALK 發文沙盒<span id="robadge">外網唯讀</span></h1>
+  <h1>BBTV <small style="font-size:11px;color:var(--mute);font-weight:400">發文機器人觀測</small><span id="robadge">外網唯讀</span></h1>
   <div id="conn"><span class="dot" id="conndot"></span><span id="conntext">連線中…</span><br><span id="clock"></span></div>
 </header>
 <main>
   <div id="banner"></div>
   <div id="pair" class="pv" style="display:none"><h3>先配對一次</h3>
-    <div class="note" style="margin:0 0 8px">在電腦的發文沙盒頁面最下面，用手機相機掃「手機 App」的 QR Code。或把那個連結貼在這裡：</div>
+    <div class="note" style="margin:0 0 8px">在電腦的BBTV頁面最下面，用手機相機掃「手機 App」的 QR Code。或把那個連結貼在這裡：</div>
     <div class="row"><input id="pairin" placeholder="貼上連結或配對碼" style="flex:1;min-width:0;font:inherit;padding:7px 9px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--text)"><button id="pairgo">配對</button></div></div>
   <div id="stage"><canvas id="cv" width="240" height="160"></canvas></div>
   <p class="note">每張桌子是一隻發文機器人。點機器人或下面的列，看它的成效和貼文。</p>
@@ -543,7 +543,7 @@ document.querySelectorAll('[data-dry]').forEach(b => b.onclick = async () => {
     const r = await post('/api/dryrun', {date: d, platform: b.dataset.dry});
     out.textContent = r.ok ? `試跑結果（${r.seconds} 秒，${r.exit_code === 0 ? '正常結束' : '有問題'}）\n\n${r.output || '（沒有輸出）'}` : (r.error || '失敗');
     for (const u of (r.slides || [])) { const i = el('img'); i.src = u + '?t=' + Date.now(); i.alt = '試跑產出的 IG 圖'; sl.append(i); }
-  } catch (e) { out.textContent = '試跑失敗：連不到沙盒'; }
+  } catch (e) { out.textContent = '試跑失敗：連不到 BBTV'; }
   b.disabled = false;
 });
 
@@ -565,7 +565,7 @@ async function refresh() {
     const msgs = S.fleet.filter(b => b.today.error).map(b => `${b.name}：今天有 ${b.today.error} 篇失敗`).concat(S.bots.filter(b => ['error', 'skipped', 'overdue'].includes(b.stage)).map(b => `${b.name}：${b.stage_text}`)); if (S.live.error) msgs.push(S.live.error);
     ban.style.display = msgs.length ? 'block' : 'none'; ban.textContent = msgs.length ? '需要注意 → ' + msgs.join('；') : '';
   } catch (e) {
-    setConn('bad', lastOk ? '連不到電腦，上次更新 ' + hm(new Date(lastOk).toISOString()) : (APP ? '連不到電腦（Mac 睡著或沙盒沒開）' : '連不到沙盒'));
+    setConn('bad', lastOk ? '連不到電腦，上次更新 ' + hm(new Date(lastOk).toISOString()) : (APP ? '連不到電腦（Mac 睡著或BBTV 沒開）' : '連不到 BBTV'));
     if (APP && Date.now() - lastFind > 60000) findEndpoint();      // the address changes when the sandbox restarts
   }
 }
