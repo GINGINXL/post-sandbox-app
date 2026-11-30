@@ -34,7 +34,7 @@ h2{font-size:14px;color:var(--gold);margin:20px 0 8px;letter-spacing:1px}
   border:1px solid var(--line);border-radius:4px;padding:1px 4px;white-space:nowrap;cursor:pointer;color:var(--text)}
 .tag .dot{width:6px;height:6px;margin-right:3px}
 .note{font-size:12px;color:var(--mute);margin:6px 2px 0}
-#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+#cards{margin-top:4px;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 .card{scroll-margin-top:70px}
 body.ro .ctl{display:none!important}
@@ -71,6 +71,37 @@ select{font:inherit;font-size:14px;background:var(--card2);color:var(--text);bor
 #dryout{background:#0e1226;border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:8px;font-family:ui-monospace,Menlo,monospace;font-size:12px;display:none}
 #qr{background:#fff;border-radius:8px;width:170px;height:170px;display:block}
 .url{font-size:12px;color:var(--mute);word-break:break-all;user-select:all}
+#fleet tr.sel td{background:#2b3768}
+#fleet td{cursor:pointer}
+#fleet th,#fleet td{padding:8px 7px}
+.num{font-variant-numeric:tabular-nums;text-align:right}
+th.num{text-align:right}
+.up{color:var(--ok)}.down{color:var(--bad)}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.kpi b{display:block;font-size:19px;font-variant-numeric:tabular-nums;line-height:1.25}
+.kpi span{font-size:11px;color:var(--mute)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 8px}
+.chips button{border-radius:999px;padding:4px 12px}
+.chips button.act{background:var(--gold);color:#141a33;border-color:var(--gold);font-weight:600}
+.post{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.post .meta{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--mute);flex-wrap:wrap}
+.badge{font-size:11px;font-weight:700;border-radius:5px;padding:1px 6px;color:#fff}
+.badge.ig{background:#c93c8a}.badge.threads{background:#3a3a44}.badge.x{background:#0f1419;border:1px solid #556}
+.post .body{display:flex;gap:10px;margin-top:6px}
+.post .body img{width:72px;height:72px;object-fit:cover;border-radius:6px;border:1px solid var(--line);flex:none;background:#0e1226}
+.post .txt{flex:1;min-width:0;white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.5;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;cursor:pointer}
+.post.open .txt{display:block}
+.post .stats{display:flex;gap:14px;margin-top:8px;font-size:13px;font-variant-numeric:tabular-nums;flex-wrap:wrap;align-items:center}
+.post .stats b{font-weight:600}
+.post .stats a{margin-left:auto;color:var(--info)}
+.post .err{color:var(--bad);font-size:13px;margin-top:6px}
+#dtitle,#chips{scroll-margin-top:64px}
+#dtitle{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#dtitle .acc{font-size:12px;color:var(--mute);font-weight:400;flex-basis:100%;order:3;letter-spacing:0}
+details{margin-top:20px;border:1px solid var(--line);border-radius:10px;padding:0 12px 12px;background:rgba(29,37,72,.4)}
+details summary{cursor:pointer;color:var(--gold);font-size:14px;letter-spacing:1px;padding:12px 0}
+input.txtin{flex:1;min-width:0;font:inherit;padding:7px 9px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--text)}
 @media (prefers-reduced-motion:reduce){.dot.live{animation:none}}
 </style>
 </head>
@@ -86,28 +117,40 @@ select{font:inherit;font-size:14px;background:var(--card2);color:var(--text);bor
     <div class="note" style="margin:0 0 8px">在電腦的發文沙盒頁面最下面，用手機相機掃「手機 App」的 QR Code。或把那個連結貼在這裡：</div>
     <div class="row"><input id="pairin" placeholder="貼上連結或配對碼" style="flex:1;min-width:0;font:inherit;padding:7px 9px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--text)"><button id="pairgo">配對</button></div></div>
   <div id="stage"><canvas id="cv" width="240" height="160"></canvas></div>
-  <p class="note">動畫只是把狀態畫出來，真實狀態以下面的文字和表格為準。點機器人可以跳到它的狀態卡。</p>
+  <p class="note">每張桌子是一隻發文機器人。點機器人或下面的列，看它的成效和貼文。</p>
 
-  <h2>機器人狀態</h2>
-  <div id="cards"></div>
+  <h2>總覽</h2>
+  <div class="scroll"><table id="fleet"></table></div>
+  <p class="note" id="fleetnote"></p>
 
-  <h2>即時動態</h2>
-  <div id="events"></div>
-  <p class="note">沙盒開著的時候，每 10 秒比對一次，有變化才記一筆。</p>
+  <h2 id="dtitle"></h2>
+  <div class="kpis" id="kpis"></div>
+  <div class="scroll" style="margin-top:8px"><table id="byplat"></table></div>
+  <div class="chips" id="chips"></div>
+  <div id="feed"></div>
 
-  <h2>排程工作</h2>
-  <div class="scroll"><table id="jobs"></table></div>
-  <p class="note ctl">暫停＝這個工作之後不會自動執行；已經排進 Buffer 的貼文不受影響。</p>
+  <details id="pipe" style="display:none">
+    <summary>生產線與控制（BOSSTALK 大佬報牌）</summary>
+    <div id="cards"></div>
+    <h2>即時動態</h2>
+    <div id="events"></div>
+    <h2>排程工作</h2>
+    <div class="scroll"><table id="jobs"></table></div>
+    <p class="note ctl">暫停＝這個工作之後不會自動執行；已經排進 Buffer 的貼文不受影響。</p>
+    <h2>今天的稿件</h2>
+    <div class="row"><select id="pvdate"></select>
+      <button class="ctl" data-dry="threads">試跑 Threads</button><button class="ctl" data-dry="x">試跑 X</button><button class="ctl" data-dry="ig">試跑 IG</button></div>
+    <p class="note ctl">試跑只用稿件副本檢查內容和排定時間，不會發文，也不會動到正式資料。</p>
+    <pre id="dryout"></pre><div class="slides" id="dryslides"></div>
+    <div id="preview"></div>
+  </details>
 
-  <h2>稿件預覽</h2>
-  <div class="row"><select id="pvdate"></select>
-    <button class="ctl" data-dry="threads">試跑 Threads</button><button class="ctl" data-dry="x">試跑 X</button><button class="ctl" data-dry="ig">試跑 IG</button></div>
-  <p class="note ctl">試跑只用稿件副本檢查內容和排定時間，不會發文，也不會動到正式資料。</p>
-  <pre id="dryout"></pre><div class="slides" id="dryslides"></div>
-  <div id="preview"></div>
-
-  <h2>近 10 天紀錄</h2>
-  <div class="scroll"><table id="hist"></table></div>
+  <div class="ctl" id="addbox">
+  <h2>新增機器人</h2>
+  <div class="scroll"><table id="found"></table></div>
+  <p class="note">上面是這台 Mac 上找到、已經在用 Buffer 發文的機器人，按「加入」就開始觀察（只讀取貼文和成效，不會發文）。</p>
+  <div class="row" style="margin-top:8px"><input class="txtin" id="newname" placeholder="名字（例如：新帳號）" style="flex:.6"><input class="txtin" id="newkey" placeholder="不在清單裡：貼上它的 Buffer API 金鑰" type="password" autocomplete="off"><button id="newgo">加入</button></div>
+  </div>
 
   <div class="ctl">
   <h2>用手機開</h2>
@@ -125,9 +168,8 @@ select{font:inherit;font-size:14px;background:var(--card2);color:var(--text);bor
 'use strict';
 const $ = (s) => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-const STATIONS = {writer:[34,84], publisher:[94,84], reporter:[154,84], analyst:[210,84], threads:[48,140], x:[120,140], ig:[192,140]};
-const ROWS = ['writer','publisher','reporter','analyst','threads','x','ig'];
-const LIGHT = {sent:'ok', done:'ok', error:'bad', skipped:'bad', overdue:'warn', paused:'', idle:'', none:'', waiting_draft:'warn', draft_ready:'info', scheduled:'info', working:'info'};
+const DESKS = [[36,84],[92,84],[148,84],[204,84],[36,140],[92,140],[148,140],[204,140]];
+const LIGHT = {unknown:'', sent:'ok', done:'ok', error:'bad', skipped:'bad', overdue:'warn', paused:'', idle:'', none:'', waiting_draft:'warn', draft_ready:'info', scheduled:'info', working:'info'};
 const BUBBLE = {
   ok:   ['.....','....#','#..#.','.##..','.....'], bang: ['..#..','..#..','..#..','.....','..#..'],
   mail: ['#####','##.##','#.#.#','#...#','#####'], clock:['.###.','#.#.#','#.##.','#...#','.###.'],
@@ -167,53 +209,162 @@ const cv = $('#cv'), ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = fals
 const bg = new Image(), sheet = new Image();
 function loadArt() { bg.src = asset('/assets/scene.png'); sheet.src = asset('/assets/sprites.png'); }
 if (!APP) loadArt();
-function sceneBots() {            // one robot per station: workers + the first active account's platform bots
-  const m = {}; if (!S) return m;
-  for (const b of S.bots) if (STATIONS[b.role] && !m[b.role]) m[b.role] = b;
-  return m;
-}
 function draw(ts) {
   if (bg.complete && bg.naturalWidth) ctx.drawImage(bg, 0, 0); else { ctx.fillStyle = '#1a213e'; ctx.fillRect(0, 0, 240, 160); }
-  const m = sceneBots();
-  for (const role of ROWS) {
-    const b = m[role]; if (!b || !sheet.complete || !sheet.naturalWidth) continue;
-    let [x, y] = STATIONS[role], frame = Math.floor(ts / 800) % 2, grey = 0;
-    const st = b.stage;
-    if (st === 'paused') { frame = 4; grey = 1; }
-    else if (st === 'working') frame = 2 + Math.floor(ts / 220) % 2;
-    else if (st === 'scheduled' && !reduce) { const p = (ts / 3000) % 2; x += Math.round((p < 1 ? p : 2 - p) * 14); frame = Math.floor(ts / 260) % 2; }
-    else if (st === 'error' || st === 'skipped') frame = 0;
-    const row = ROWS.indexOf(role) * 2 + grey;
-    ctx.drawImage(sheet, frame * 16, row * 20, 16, 20, x - 8, y - 20, 16, 20);
+  const fl = S ? S.fleet : [];
+  fl.slice(0, 8).forEach((b, i) => {
+    if (!sheet.complete || !sheet.naturalWidth) return;
+    let [x, y] = DESKS[i], frame = Math.floor(ts / 800) % 2, grey = 0;
+    const st = b.status;
+    if (st === 'unknown') { frame = 4; grey = 1; }
+    else if (st === 'scheduled' && !reduce) { const p = (ts / 3000) % 2; x += Math.round((p < 1 ? p : 2 - p) * 12); frame = Math.floor(ts / 260) % 2; }
+    else if (st === 'error') frame = 0;
+    if (b.id === selected) { ctx.fillStyle = 'rgba(214,170,72,.55)'; ctx.fillRect(x - 9, y, 18, 2); }
+    ctx.drawImage(sheet, frame * 16, ((b.color % 8) * 2 + grey) * 20, 16, 20, x - 8, y - 20, 16, 20);
     const bub = STAGE_BUBBLE[st];
     if (bub) {
-      const bx = x + 5, by = y - 30 + ((st === 'error' || st === 'skipped') && !reduce ? Math.floor(ts / 300) % 2 : 0);
+      const bx = x + 5, by = y - 30 + (st === 'error' && !reduce ? Math.floor(ts / 300) % 2 : 0);
       ctx.fillStyle = '#10121f'; ctx.fillRect(bx - 1, by - 1, 9, 9);
       ctx.fillStyle = '#fff'; ctx.fillRect(bx, by, 7, 7);
       ctx.fillStyle = bub[1];
       BUBBLE[bub[0]].forEach((r, gy) => [...r].forEach((c, gx) => { if (c === '#') ctx.fillRect(bx + 1 + gx, by + 1 + gy, 1, 1); }));
     }
-  }
+  });
   requestAnimationFrame(draw);
 }
 requestAnimationFrame(draw);
 function renderTags() {
   const stage = $('#stage'); stage.querySelectorAll('.tag').forEach(t => t.remove());
-  const m = sceneBots();
-  for (const role of ROWS) {
-    const b = m[role]; if (!b) continue;
-    const t = el('div', 'tag'); const d = el('span', 'dot ' + (LIGHT[b.stage] || '')); t.append(d, b.name.replace(' 機器人', '').replace('機器人', ''));
-    t.style.left = (STATIONS[role][0] / 240 * 100) + '%'; t.style.top = ((STATIONS[role][1] + 2) / 160 * 100) + '%';
-    t.onclick = () => focusCard(b.id); stage.append(t);
-  }
+  DESKS.forEach((d, i) => {
+    const b = S.fleet[i]; if (!b && (S.readonly || i !== S.fleet.length)) return;
+    const t = el('div', 'tag' + (b ? '' : ' ctl'));
+    if (b) { t.append(el('span', 'dot ' + (LIGHT[b.status] || '')), b.name.length > 7 ? b.name.slice(0, 7) + '…' : b.name); t.onclick = () => selectBot(b.id, true); }
+    else { t.textContent = '＋ 空位'; t.onclick = () => $('#addbox').scrollIntoView({behavior: reduce ? 'auto' : 'smooth'}); }
+    t.style.left = (d[0] / 240 * 100) + '%'; t.style.top = ((d[1] + 2) / 160 * 100) + '%'; stage.append(t);
+  });
 }
 cv.addEventListener('click', (e) => {
-  const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 240, y = (e.clientY - r.top) / r.height * 160, m = sceneBots();
+  const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 240, y = (e.clientY - r.top) / r.height * 160;
   let best = null, bd = 30;
-  for (const role of ROWS) { if (!m[role]) continue; const d = Math.hypot(STATIONS[role][0] - x, STATIONS[role][1] - 10 - y); if (d < bd) { bd = d; best = m[role]; } }
-  if (best) focusCard(best.id);
+  (S ? S.fleet : []).slice(0, 8).forEach((b, i) => { const d = Math.hypot(DESKS[i][0] - x, DESKS[i][1] - 14 - y); if (d < bd) { bd = d; best = b; } });
+  if (best) selectBot(best.id, true);
 });
-function focusCard(id) { selected = id; renderCards(); const c = document.getElementById('card-' + id); if (c) c.scrollIntoView({behavior: reduce ? 'auto' : 'smooth', block: 'center'}); }
+
+// ---------- fleet overview + one bot's results and posts ----------
+const PN = {ig: 'IG', threads: 'Threads', x: 'X'};
+const n0 = (v) => v >= 10000 ? (v / 10000).toFixed(1) + ' 萬' : Math.round(v).toLocaleString('en-US');
+let posts = [], postsFor = null, postsAt = 0, fPlat = 'all', fSort = 'new', openPosts = new Set();
+function trend(b) {
+  if (!b.prev_week || b.prev_week.views < 100 || b.prev_week.posts < 5) return null;      // too little history: a % would mislead
+  const d = Math.round((b.week.views - b.prev_week.views) / b.prev_week.views * 100);
+  return el('span', d >= 0 ? 'up' : 'down', (d >= 0 ? ' ▲' : ' ▼') + Math.abs(d) + '%');
+}
+function todayText(b) {
+  if (b.status === 'unknown') return b.error || '讀取中…';
+  const t = b.today, a = [];
+  if (t.sent) a.push('發出 ' + t.sent); if (t.scheduled) a.push('待發 ' + t.scheduled); if (t.error) a.push('失敗 ' + t.error);
+  return a.join('・') || '還沒發';
+}
+function renderFleet() {
+  const t = $('#fleet'); t.textContent = '';
+  const h = el('tr'); [['機器人', ''], ['今天', ''], ['7天瀏覽', 'num'], ['互動', 'num']].forEach(x => h.append(el('th', x[1], x[0]))); t.append(h);
+  for (const b of S.fleet) {
+    const r = el('tr', b.id === selected ? 'sel' : ''); r.onclick = () => selectBot(b.id, false);
+    const n = el('td'); n.append(el('span', 'dot ' + (LIGHT[b.status] || '') + (b.status === 'scheduled' ? ' live' : '')), b.name);
+    const v = el('td', 'num', n0(b.week.views)); const tr = trend(b); if (tr) v.append(tr);
+    const td2 = el('td', 'wrap', todayText(b)); td2.style.minWidth = '0'; n.style.whiteSpace = 'normal';
+    r.append(n, td2, v, el('td', 'num', n0(b.week.eng))); t.append(r);
+  }
+  if (!S.fleet.length) { const r = el('tr'); const td = el('td', '', '還沒有機器人。'); td.colSpan = 4; r.append(td); t.append(r); }
+  const old = S.fleet.map(b => b.updated_at).filter(Boolean).sort()[0];
+  $('#fleetnote').textContent = '瀏覽和互動是 Buffer 回報的數字，通常慢半天到一天。互動＝讚＋留言＋轉發＋收藏。' + (old ? '資料時間 ' + md(old) + '。' : '');
+}
+function selectBot(id, scroll) {
+  selected = id; fPlat = 'all'; openPosts = new Set(); renderFleet(); renderDetail(); loadPosts(true);
+  if (scroll) $('#dtitle').scrollIntoView({behavior: reduce ? 'auto' : 'smooth', block: 'start'});
+}
+function cur() { return S.fleet.find(b => b.id === selected); }
+function renderDetail() {
+  const b = cur(), T = $('#dtitle'), K = $('#kpis'), P = $('#byplat'); T.textContent = ''; K.textContent = ''; P.textContent = '';
+  $('#pipe').style.display = b && b.pipeline ? 'block' : 'none';
+  if (!b) { $('#chips').textContent = ''; $('#feed').textContent = ''; return; }
+  T.append(b.name, el('span', 'acc', b.accounts.map(a => (PN[a.platform] || a.platform) + ' @' + a.name + (a.disconnected ? '（已斷線）' : '')).join('　')));
+  const rm = el('button', 'ctl', '移除'); rm.style.marginLeft = 'auto';
+  rm.onclick = async () => { if (!confirm(`把「${b.name}」從沙盒移除？\n只是不再觀察，機器人本身照常發文。`)) return; const r = await post('/api/bots/remove', {id: b.id}); if (!r.ok) alert(r.error); selected = null; refresh(); loadFound(true); };
+  T.append(rm);
+  const kpi = (v, label, extra) => { const d = el('div', 'kpi'); const s = el('b', '', v); if (extra) s.append(extra); d.append(s, el('span', '', label)); K.append(d); };
+  kpi(String(b.today.sent), '今天已發'); kpi(String(b.today.scheduled), b.next_due ? '待發（下一篇 ' + hm(b.next_due) + '）' : '今天待發'); kpi(String(b.today.error), '今天失敗');
+  kpi(n0(b.week.views), '7 天瀏覽', trend(b)); kpi(n0(b.week.eng), '7 天互動'); kpi(b.week.posts ? n0(b.week.views / b.week.posts) : '—', '平均每篇瀏覽');
+  const h = el('tr'); [['平台', ''], ['7 天篇數', 'num'], ['瀏覽', 'num'], ['互動', 'num'], ['平均每篇瀏覽', 'num']].forEach(x => h.append(el('th', x[1], x[0]))); P.append(h);
+  for (const a of b.accounts) {
+    const d = b.platforms[a.platform] || {posts: 0, views: 0, eng: 0}, r = el('tr');
+    r.append(el('td', '', PN[a.platform] || a.platform), el('td', 'num', String(d.posts)), el('td', 'num', n0(d.views)), el('td', 'num', n0(d.eng)), el('td', 'num', d.posts ? n0(d.views / d.posts) : '—')); P.append(r);
+  }
+  const C = $('#chips'); C.textContent = '';
+  const chip = (label, on, fn) => { const x = el('button', on ? 'act' : '', label); x.onclick = fn; C.append(x); };
+  chip('全部', fPlat === 'all', () => { fPlat = 'all'; renderDetail(); renderFeed(); });
+  for (const a of b.accounts) chip(PN[a.platform] || a.platform, fPlat === a.platform, () => { fPlat = a.platform; renderDetail(); renderFeed(); });
+  C.append(el('span', '', '　'));
+  chip('最新', fSort === 'new', () => { fSort = 'new'; renderDetail(); renderFeed(); });
+  chip('成效最好', fSort === 'top', () => { fSort = 'top'; renderDetail(); renderFeed(); });
+}
+async function loadPosts(force) {
+  if (!selected) return; if (!force && postsFor === selected && Date.now() - postsAt < 60000) return;
+  const id = selected; if (postsFor !== id) { posts = []; $('#feed').textContent = ''; $('#feed').append(el('p', 'note', '讀取貼文中…')); }
+  try { const r = await (await api('/api/bot?id=' + id)).json(); if (id !== selected) return; posts = r.posts || []; postsFor = id; postsAt = Date.now(); renderFeed(); } catch (e) {}
+}
+const when = (p) => new Date(p.sent || p.due || 0).getTime();
+function renderFeed() {
+  const F = $('#feed'); F.textContent = '';
+  let list = posts.filter(p => fPlat === 'all' || p.platform === fPlat);
+  if (fSort === 'top') list = list.filter(p => p.status === 'sent').sort((a, b) => (b.views - a.views) || (b.eng - a.eng));
+  else { const rank = {scheduled: 0, error: 1, sent: 1}; list = list.sort((a, b) => (rank[a.status] - rank[b.status]) || (a.status === 'scheduled' ? when(a) - when(b) : when(b) - when(a))); }
+  if (!list.length) { F.append(el('p', 'note', postsFor === selected ? '沒有貼文。' : '讀取貼文中…')); return; }
+  const best = (cur() || {}).best;
+  for (const p of list.slice(0, 60)) {
+    const c = el('div', 'post' + (openPosts.has(p.id) ? ' open' : '')), m = el('div', 'meta');
+    m.append(el('span', 'badge ' + p.platform, PN[p.platform] || p.platform));
+    const st = {sent: ['ok', '已發出'], scheduled: ['info', '待發'], error: ['bad', '失敗']}[p.status] || ['', p.status];
+    m.append(el('span', 'dot ' + st[0]), st[1] + ' ' + md(p.sent || p.due) + (p.status === 'scheduled' ? countdown(p.due) : ''));
+    if (p.media) m.append(el('span', '', '・' + (p.media === 'video' ? '影片' : p.media_n > 1 ? p.media_n + ' 張圖' : '圖片')));
+    if (best && best.id === p.id) m.append(el('span', 'up', '★ 7 天最佳'));
+    c.append(m);
+    const body = el('div', 'body');
+    if (p.thumb) { const i = el('img'); i.src = p.thumb; i.loading = 'lazy'; i.alt = ''; i.referrerPolicy = 'no-referrer'; i.onerror = () => i.remove(); body.append(i); }
+    const tx = el('div', 'txt', p.text || '（沒有文字）'); tx.onclick = () => { openPosts.has(p.id) ? openPosts.delete(p.id) : openPosts.add(p.id); c.classList.toggle('open'); };
+    body.append(tx); c.append(body);
+    if (p.status === 'error' && p.error) c.append(el('div', 'err', p.error));
+    if (p.status === 'sent') {
+      const s = el('div', 'stats'), add = (label, v) => { const x = el('span'); x.append(label + ' ', el('b', '', n0(v))); s.append(x); };
+      const fresh = !p.views && !p.eng && Date.now() - when(p) < 12 * 3600e3;      // Buffer has not reported yet
+      if (p.has_metrics && !fresh) { add('瀏覽', p.views); add('讚', p.likes); add('留言', p.comments); add('轉發', p.shares); if (p.saves) add('收藏', p.saves); }
+      else s.append(el('span', 'note', '成效還沒回來'));
+      const a = link(p.link, '看貼文 ↗'); if (a) s.append(a); c.append(s);
+    }
+    F.append(c);
+  }
+}
+async function loadFound(fresh) {
+  if (APP || !S || S.readonly) return;
+  try {
+    const r = await (await api('/api/discover' + (fresh ? '?fresh=1' : ''))).json(), t = $('#found'); t.textContent = '';
+    const h = el('tr'); ['帳號', ''].forEach(x => h.append(el('th', '', x))); t.append(h);
+    const rest = r.found.filter(f => !f.added);
+    for (const f of rest) {
+      const row = el('tr'), td = el('td'), b = el('button', 'on', '加入');
+      row.append(el('td', 'wrap', f.accounts.map(a => (PN[a.platform] || a.platform) + ' @' + a.name).join('、')));
+      b.onclick = async () => { const name = prompt('幫這隻機器人取個名字', f.accounts[0] ? f.accounts[0].name : ''); if (name === null) return; b.disabled = true; const x = await post('/api/bots/add', {ref_id: f.ref_id, name}); if (!x.ok) alert(x.error); else selected = x.id; await refresh(); loadFound(); };
+      td.append(b); row.append(td); t.append(row);
+    }
+    if (!rest.length) { const row = el('tr'); const td = el('td', '', '這台 Mac 上找到的都已經加入了。'); td.colSpan = 2; row.append(td); t.append(row); }
+  } catch (e) {}
+}
+$('#newgo').onclick = async () => {
+  const key = $('#newkey').value.trim(); if (!key) { alert('請貼上 Buffer API 金鑰'); return; }
+  $('#newgo').disabled = true; const x = await post('/api/bots/add', {key, name: $('#newname').value}); $('#newgo').disabled = false;
+  if (!x.ok) { alert(x.error); return; } $('#newkey').value = ''; $('#newname').value = ''; selected = x.id; refresh(); loadFound();
+};
+
 
 // ---------- helpers ----------
 const hm = (iso) => iso ? new Date(iso).toLocaleTimeString('zh-TW', {hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Taipei'}) : '—';
@@ -236,7 +387,7 @@ async function post(path, body) {
 function renderCards() {
   const box = $('#cards'); box.textContent = '';
   for (const b of S.bots) {
-    const c = el('div', 'card' + (selected === b.id ? ' hl' : '')); c.id = 'card-' + b.id;
+    const c = el('div', 'card'); c.id = 'card-' + b.id;
     const top = el('div', 'top'), name = el('div', 'name', b.name + ' ');
     if (b.user) name.append(el('span', 'user', '@' + b.user));
     top.append(name);
@@ -291,17 +442,6 @@ function renderEvents() {
   if (!S.events.length) { box.append(el('div', '', '目前還沒有變化紀錄。')); return; }
   for (const e of S.events) { const d = el('div'); const tm = el('time', '', md(e.t)); d.append(el('span', 'dot ' + (e.kind === 'info' ? 'info' : e.kind)), tm, e.text); box.append(d); }
 }
-function renderHist() {
-  const t = $('#hist'); t.textContent = '';
-  const h = el('tr'); ['日期', '平台', '類型', '時間', '狀態', '連結'].forEach(x => h.append(el('th', '', x))); t.append(h);
-  if (!S.history.length) { const r = el('tr'); const td = el('td', '', '沒有紀錄'); td.colSpan = 6; r.append(td); t.append(r); }
-  for (const p of S.history) {
-    const r = el('tr');
-    r.append(el('td', '', p.date.slice(5)), el('td', '', {threads: 'Threads', x: 'X', ig: 'IG'}[p.platform] || p.platform), el('td', '', p.kind || p.topic || '—'), el('td', '', p.due_hm || '—'));
-    const s = el('td'); s.append(el('span', 'dot ' + (LIGHT[p.status] || '')), STATUS[p.status] || p.status); if (p.note) s.append(el('div', 'note', p.note)); r.append(s);
-    const l = el('td'); const a = link(p.link, '開啟 ↗'); l.append(a || '—'); r.append(l); t.append(r);
-  }
-}
 function renderDates() {
   const sel = $('#pvdate'), cur = sel.value, want = S.preview_dates.join(',');
   if (sel.dataset.v === want) return; sel.dataset.v = want; sel.textContent = '';
@@ -348,10 +488,12 @@ async function refresh() {
     if (!r.ok) throw new Error('http ' + r.status);
     pairing(false);
     S = await r.json(); lastOk = Date.now(); document.body.classList.toggle('ro', !!S.readonly); if (!S.readonly && !phoneLoaded) loadPhone();
-    renderTags(); renderCards(); renderJobs(); renderEvents(); renderHist(); renderDates();
+    if (!selected || !cur()) selected = S.fleet.length ? S.fleet[0].id : null;
+    renderTags(); renderFleet(); renderDetail(); loadPosts(false); renderCards(); renderJobs(); renderEvents(); renderDates();
+    if (!foundLoaded && !S.readonly && !APP) { foundLoaded = true; loadFound(); }
     setConn('ok', '即時更新中');
-    const ban = $('#banner'), bad = S.bots.filter(b => ['error', 'skipped', 'overdue'].includes(b.stage));
-    const msgs = bad.map(b => `${b.name}：${b.stage_text}`); if (S.live.error) msgs.push(S.live.error);
+    const ban = $('#banner');
+    const msgs = S.fleet.filter(b => b.today.error).map(b => `${b.name}：今天有 ${b.today.error} 篇失敗`).concat(S.bots.filter(b => ['error', 'skipped', 'overdue'].includes(b.stage)).map(b => `${b.name}：${b.stage_text}`)); if (S.live.error) msgs.push(S.live.error);
     ban.style.display = msgs.length ? 'block' : 'none'; ban.textContent = msgs.length ? '需要注意 → ' + msgs.join('；') : '';
   } catch (e) {
     setConn('bad', lastOk ? '連不到電腦，上次更新 ' + hm(new Date(lastOk).toISOString()) : (APP ? '連不到電腦（Mac 睡著或沙盒沒開）' : '連不到沙盒'));
@@ -367,10 +509,10 @@ $('#pairgo').onclick = () => {
 };
 function setConn(cls, text) { $('#conndot').className = 'dot ' + cls + (cls === 'ok' ? ' live' : ''); $('#conntext').textContent = text; }
 setInterval(() => { $('#clock').textContent = '台北 ' + new Date().toLocaleTimeString('zh-TW', {hour12: false, timeZone: 'Asia/Taipei'}); }, 1000);
-setInterval(() => { if (!document.hidden) refresh(); }, 5000);
+setInterval(() => { if (!document.hidden) refresh(); }, 10000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 refresh();
-let phoneLoaded = false;
+let phoneLoaded = false, foundLoaded = false;
 function loadPhone() {
   phoneLoaded = true;
   fetch('/api/phone', {credentials: 'same-origin'}).then(r => r.json()).then(r => {
