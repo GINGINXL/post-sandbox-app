@@ -73,6 +73,14 @@ select{font:inherit;font-size:14px;background:var(--card2);color:var(--text);bor
 .url{font-size:12px;color:var(--mute);word-break:break-all;user-select:all}
 #fleet tr.sel td{background:#2b3768}
 #fleet td{cursor:pointer}
+#fleet th.sortable{cursor:pointer;text-decoration:underline dotted}
+#fleet tr.total td{cursor:default;font-weight:600;background:var(--card2)}
+.spark{display:block;margin-top:3px}
+#trend{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 10px 4px;margin-top:8px}
+#trend svg{display:block;width:100%;height:auto}
+#trend .cap{font-size:12px;color:var(--mute);margin-bottom:4px}
+tr.thin td{color:var(--mute)}
+h3.sub{font-size:13px;color:var(--mute);font-weight:500;margin:14px 0 6px}
 #fleet th,#fleet td{padding:8px 7px}
 .num{font-variant-numeric:tabular-nums;text-align:right}
 th.num{text-align:right}
@@ -125,7 +133,14 @@ input.txtin{flex:1;min-width:0;font:inherit;padding:7px 9px;border-radius:8px;bo
 
   <h2 id="dtitle"></h2>
   <div class="kpis" id="kpis"></div>
+  <div id="trend"></div>
   <div class="scroll" style="margin-top:8px"><table id="byplat"></table></div>
+  <p class="note" id="follownote"></p>
+  <h3 class="sub">哪種貼文最有效（近 30 天，每篇平均）</h3>
+  <div class="scroll"><table id="kinds"></table></div>
+  <h3 class="sub">哪個時段最有效（台北時間，每篇平均）</h3>
+  <div class="scroll"><table id="slots"></table></div>
+  <p class="note" id="insnote"></p>
   <div class="chips" id="chips"></div>
   <div id="feed"></div>
 
@@ -265,29 +280,81 @@ function todayText(b) {
   if (t.sent) a.push('發出 ' + t.sent); if (t.scheduled) a.push('待發 ' + t.scheduled); if (t.error) a.push('失敗 ' + t.error);
   return a.join('・') || '還沒發';
 }
+const SVG = 'http://www.w3.org/2000/svg';
+const sv = (tag, attrs) => { const e = document.createElementNS(SVG, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+function spark(daily) {                     // 14 tiny bars: views of the posts sent each day
+  const max = Math.max(1, ...daily.map(d => d.views)), s = sv('svg', {width: 70, height: 16, viewBox: '0 0 70 16', class: 'spark', 'aria-hidden': 'true'});
+  daily.forEach((d, i) => { const hgt = d.views ? Math.max(1.5, d.views / max * 15) : 1; s.append(sv('rect', {x: i * 5, y: 16 - hgt, width: 4, height: hgt, rx: 1, fill: d.views ? '#d6aa48' : '#34407a'})); });
+  return s;
+}
+let fSortFleet = 'desk';
 function renderFleet() {
   const t = $('#fleet'); t.textContent = '';
-  const h = el('tr'); [['機器人', ''], ['今天', ''], ['7天瀏覽', 'num'], ['互動', 'num']].forEach(x => h.append(el('th', x[1], x[0]))); t.append(h);
-  for (const b of S.fleet) {
+  const h = el('tr');
+  [['機器人', '', 'desk'], ['今天', '', 'today'], ['7天瀏覽', 'num', 'views'], ['互動', 'num', 'eng']].forEach(x => {
+    const th = el('th', x[1] + ' sortable', x[0] + (fSortFleet === x[2] && x[2] !== 'desk' ? ' ▼' : '')); th.onclick = () => { fSortFleet = x[2]; renderFleet(); }; h.append(th); });
+  t.append(h);
+  const key = {desk: () => 0, today: b => b.today.error * 1000 + b.today.sent + b.today.scheduled, views: b => b.week.views, eng: b => b.week.eng}[fSortFleet];
+  const list = S.fleet.slice().sort((a, b) => key(b) - key(a));
+  const sum = {sent: 0, scheduled: 0, error: 0, views: 0, eng: 0};
+  for (const b of list) {
     const r = el('tr', b.id === selected ? 'sel' : ''); r.onclick = () => selectBot(b.id, false);
-    const n = el('td'); n.append(el('span', 'dot ' + (LIGHT[b.status] || '') + (b.status === 'scheduled' ? ' live' : '')), b.name);
+    const n = el('td'); n.style.whiteSpace = 'normal'; n.append(el('span', 'dot ' + (LIGHT[b.status] || '') + (b.status === 'scheduled' ? ' live' : '')), b.name, spark(b.daily));
     const v = el('td', 'num', n0(b.week.views)); const tr = trend(b); if (tr) v.append(tr);
-    const td2 = el('td', 'wrap', todayText(b)); td2.style.minWidth = '0'; n.style.whiteSpace = 'normal';
+    const td2 = el('td', 'wrap', todayText(b)); td2.style.minWidth = '0';
     r.append(n, td2, v, el('td', 'num', n0(b.week.eng))); t.append(r);
+    sum.sent += b.today.sent; sum.scheduled += b.today.scheduled; sum.error += b.today.error; sum.views += b.week.views; sum.eng += b.week.eng;
+  }
+  if (S.fleet.length > 1) {
+    const r = el('tr', 'total'), a = []; if (sum.sent) a.push('發出 ' + sum.sent); if (sum.scheduled) a.push('待發 ' + sum.scheduled); if (sum.error) a.push('失敗 ' + sum.error);
+    const td2 = el('td', 'wrap', a.join('・') || '還沒發'); td2.style.minWidth = '0';
+    r.append(el('td', '', `合計（${S.fleet.length} 隻）`), td2, el('td', 'num', n0(sum.views)), el('td', 'num', n0(sum.eng))); t.append(r);
   }
   if (!S.fleet.length) { const r = el('tr'); const td = el('td', '', '還沒有機器人。'); td.colSpan = 4; r.append(td); t.append(r); }
   const old = S.fleet.map(b => b.updated_at).filter(Boolean).sort()[0];
-  $('#fleetnote').textContent = '瀏覽和互動是 Buffer 回報的數字，通常慢半天到一天。互動＝讚＋留言＋轉發＋收藏。' + (old ? '資料時間 ' + md(old) + '。' : '');
+  $('#fleetnote').textContent = '點欄位名稱可排序。小長條是近 14 天每天發出的貼文拿到的瀏覽。數字來自 Buffer，通常慢半天到一天。互動＝讚＋留言＋轉發＋收藏。' + (old ? '資料時間 ' + md(old) + '。' : '');
+}
+function renderTrend(b) {
+  const box = $('#trend'); box.textContent = '';
+  const d = b.daily, max = Math.max(1, ...d.map(x => x.views)), W = 340, H = 120, top = 16, base = 96, bw = W / d.length;
+  box.append(el('div', 'cap', '近 14 天：每天發出的貼文拿到的瀏覽（長條上方是當天篇數）'));
+  const s = sv('svg', {viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': '近 14 天每日瀏覽'});
+  s.append(sv('line', {x1: 0, x2: W, y1: base + .5, y2: base + .5, stroke: '#34407a'}));
+  const peak = d.reduce((m, x, i) => x.views > d[m].views ? i : m, 0);
+  d.forEach((x, i) => {
+    const hgt = x.views ? Math.max(2, x.views / max * (base - top - 12)) : 0, cx = i * bw + bw / 2, last = i === d.length - 1;
+    if (hgt) s.append(sv('rect', {x: i * bw + 3, y: base - hgt, width: bw - 6, height: hgt, rx: 2, fill: '#d6aa48', 'fill-opacity': last ? .45 : 1}));
+    if (x.posts) { const n = sv('text', {x: cx, y: base - hgt - 3, 'text-anchor': 'middle', 'font-size': 8, fill: '#9aa3c7'}); n.textContent = x.posts; s.append(n); }
+    if (i === peak && x.views) { const v = sv('text', {x: Math.min(W - 18, Math.max(18, cx)), y: base - hgt - 12, 'text-anchor': 'middle', 'font-size': 9, fill: '#eef0fa', 'font-weight': 600}); v.textContent = n0(x.views); s.append(v); }
+    if (i % 2 === 1 || last) { const l = sv('text', {x: cx, y: base + 12, 'text-anchor': 'middle', 'font-size': 8, fill: last ? '#eef0fa' : '#9aa3c7'}); l.textContent = last ? '今天' : (+x.date.slice(5, 7)) + '/' + (+x.date.slice(8)); s.append(l); }
+  });
+  box.append(s);
+  if (!d.some(x => x.views)) box.append(el('div', 'cap', '這 14 天還沒有瀏覽數字。'));
+}
+let insights = null;
+function renderInsights() {
+  const fill = (id, rows, first) => {
+    const t = $(id); t.textContent = '';
+    const h = el('tr'); [['平台', ''], [first, ''], ['篇數', 'num'], ['平均瀏覽', 'num'], ['平均互動', 'num']].forEach(x => h.append(el('th', x[1], x[0]))); t.append(h);
+    if (!rows || !rows.length) { const r = el('tr'); const td = el('td', '', insights ? '還沒有足夠的資料。' : '讀取中…'); td.colSpan = 5; r.append(td); t.append(r); return; }
+    for (const k of rows.filter(r => fPlat === 'all' || r.platform === fPlat)) {
+      const r = el('tr', k.n < 3 ? 'thin' : '');
+      r.append(el('td', '', PN[k.platform] || k.platform), el('td', '', k.label + (k.n < 3 ? '（樣本少）' : '')), el('td', 'num', String(k.n)), el('td', 'num', n0(k.views)), el('td', 'num', k.eng.toFixed(1))); t.append(r);
+    }
+  };
+  fill('#kinds', insights && insights.kinds, '類型'); fill('#slots', insights && insights.slots, '時段');
+  $('#insnote').textContent = insights ? `用 ${insights.posts_used} 篇發出滿一天的貼文計算。少於 3 篇的列只供參考，排在後面。` : '';
 }
 function selectBot(id, scroll) {
-  selected = id; fPlat = 'all'; openPosts = new Set(); renderFleet(); renderDetail(); loadPosts(true);
+  selected = id; fPlat = 'all'; openPosts = new Set(); insights = null; renderFleet(); renderDetail(); renderInsights(); loadPosts(true);
   if (scroll) $('#dtitle').scrollIntoView({behavior: reduce ? 'auto' : 'smooth', block: 'start'});
 }
 function cur() { return S.fleet.find(b => b.id === selected); }
 function renderDetail() {
   const b = cur(), T = $('#dtitle'), K = $('#kpis'), P = $('#byplat'); T.textContent = ''; K.textContent = ''; P.textContent = '';
   $('#pipe').style.display = b && b.pipeline ? 'block' : 'none';
-  if (!b) { $('#chips').textContent = ''; $('#feed').textContent = ''; return; }
+  if (!b) { $('#chips').textContent = ''; $('#feed').textContent = ''; $('#trend').textContent = ''; return; }
+  renderTrend(b);
   T.append(b.name, el('span', 'acc', b.accounts.map(a => (PN[a.platform] || a.platform) + ' @' + a.name + (a.disconnected ? '（已斷線）' : '')).join('　')));
   const rm = el('button', 'ctl', '移除'); rm.style.marginLeft = 'auto';
   rm.onclick = async () => { if (!confirm(`把「${b.name}」從沙盒移除？\n只是不再觀察，機器人本身照常發文。`)) return; const r = await post('/api/bots/remove', {id: b.id}); if (!r.ok) alert(r.error); selected = null; refresh(); loadFound(true); };
@@ -300,18 +367,19 @@ function renderDetail() {
     const d = b.platforms[a.platform] || {posts: 0, views: 0, eng: 0}, r = el('tr');
     r.append(el('td', '', PN[a.platform] || a.platform), el('td', 'num', String(d.posts)), el('td', 'num', n0(d.views)), el('td', 'num', n0(d.eng)), el('td', 'num', d.posts ? n0(d.views / d.posts) : '—')); P.append(r);
   }
+  $('#follownote').textContent = b.accounts.some(a => a.platform === 'ig') ? `IG 貼文 7 天帶來的新追蹤：${n0(b.week.follows || 0)}（Buffer 只提供 IG 單篇帶來的追蹤，不提供帳號總追蹤數）` : '';
   const C = $('#chips'); C.textContent = '';
   const chip = (label, on, fn) => { const x = el('button', on ? 'act' : '', label); x.onclick = fn; C.append(x); };
-  chip('全部', fPlat === 'all', () => { fPlat = 'all'; renderDetail(); renderFeed(); });
-  for (const a of b.accounts) chip(PN[a.platform] || a.platform, fPlat === a.platform, () => { fPlat = a.platform; renderDetail(); renderFeed(); });
+  chip('全部', fPlat === 'all', () => { fPlat = 'all'; renderDetail(); renderFeed(); renderInsights(); });
+  for (const a of b.accounts) chip(PN[a.platform] || a.platform, fPlat === a.platform, () => { fPlat = a.platform; renderDetail(); renderFeed(); renderInsights(); });
   C.append(el('span', '', '　'));
-  chip('最新', fSort === 'new', () => { fSort = 'new'; renderDetail(); renderFeed(); });
-  chip('成效最好', fSort === 'top', () => { fSort = 'top'; renderDetail(); renderFeed(); });
+  chip('最新', fSort === 'new', () => { fSort = 'new'; renderDetail(); renderFeed(); renderInsights(); });
+  chip('成效最好', fSort === 'top', () => { fSort = 'top'; renderDetail(); renderFeed(); renderInsights(); });
 }
 async function loadPosts(force) {
   if (!selected) return; if (!force && postsFor === selected && Date.now() - postsAt < 60000) return;
   const id = selected; if (postsFor !== id) { posts = []; $('#feed').textContent = ''; $('#feed').append(el('p', 'note', '讀取貼文中…')); }
-  try { const r = await (await api('/api/bot?id=' + id)).json(); if (id !== selected) return; posts = r.posts || []; postsFor = id; postsAt = Date.now(); renderFeed(); } catch (e) {}
+  try { const r = await (await api('/api/bot?id=' + id)).json(); if (id !== selected) return; posts = r.posts || []; insights = r.insights || null; postsFor = id; postsAt = Date.now(); renderFeed(); renderInsights(); } catch (e) {}
 }
 const when = (p) => new Date(p.sent || p.due || 0).getTime();
 function renderFeed() {
@@ -337,7 +405,7 @@ function renderFeed() {
     if (p.status === 'sent') {
       const s = el('div', 'stats'), add = (label, v) => { const x = el('span'); x.append(label + ' ', el('b', '', n0(v))); s.append(x); };
       const fresh = !p.views && !p.eng && Date.now() - when(p) < 12 * 3600e3;      // Buffer has not reported yet
-      if (p.has_metrics && !fresh) { add('瀏覽', p.views); add('讚', p.likes); add('留言', p.comments); add('轉發', p.shares); if (p.saves) add('收藏', p.saves); }
+      if (p.has_metrics && !fresh) { add('瀏覽', p.views); add('讚', p.likes); add('留言', p.comments); add('轉發', p.shares); if (p.saves) add('收藏', p.saves); if (p.follows) add('新追蹤', p.follows); }
       else s.append(el('span', 'note', '成效還沒回來'));
       const a = link(p.link, '看貼文 ↗'); if (a) s.append(a); c.append(s);
     }
