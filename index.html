@@ -80,6 +80,31 @@ select{font:inherit;font-size:14px;background:var(--card2);color:var(--text);bor
 #trend svg{display:block;width:100%;height:auto}
 #trend .cap{font-size:12px;color:var(--mute);margin-bottom:4px}
 tr.thin td{color:var(--mute)}
+#viewbtn{border-color:var(--gold);color:var(--gold);white-space:nowrap;padding:5px 9px}
+#treeview{display:none}
+body.tree #mainview{display:none}
+body.tree #treeview{display:block}
+.tr-ul{list-style:none;margin:0;padding-left:18px;position:relative}
+.tr-root{padding-left:0}
+.tr-ul>li{position:relative;padding:3px 0 3px 14px}
+.tr-ul>li::before{content:"";position:absolute;left:0;top:0;bottom:0;border-left:2px solid var(--line)}
+.tr-ul>li:last-child::before{bottom:auto;height:19px}
+.tr-ul>li::after{content:"";position:absolute;left:0;top:18px;width:12px;border-top:2px solid var(--line)}
+.tr-root>li{padding-left:0}.tr-root>li::before,.tr-root>li::after{display:none}
+.tr-n{display:inline-block;max-width:100%;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px 9px;font-size:13.5px;line-height:1.45;word-break:break-word}
+.tr-n.has{cursor:pointer}
+.tr-n.has::before{content:"▸ ";color:var(--gold)}
+li.open>.tr-n.has::before{content:"▾ "}
+li:not(.open)>.tr-ul{display:none}
+.tr-n.root,.tr-n.bot{background:var(--gold);color:#141a33;border-color:var(--gold);font-weight:700;font-size:15px}
+.tr-n.root.has::before,.tr-n.bot.has::before{color:#141a33}
+.tr-n.group{background:var(--card2);font-weight:600}
+.tr-n.job{border-color:var(--info)}
+.tr-n.job-off,.tr-n.off{color:var(--mute);border-style:dashed}
+.tr-n.rule,.tr-n.what,.tr-n.plain,.tr-n.acct{background:transparent}
+.tr-n.ai{border-color:var(--warn);color:var(--warn);background:transparent}
+.tr-n.ok{border-color:var(--ok);background:transparent}
+.tr-n.bad,.tr-n.warn{border-color:var(--bad);color:#ffb3b3;background:transparent}
 h3.sub{font-size:13px;color:var(--mute);font-weight:500;margin:14px 0 6px}
 #fleet th,#fleet td{padding:8px 7px}
 .num{font-variant-numeric:tabular-nums;text-align:right}
@@ -117,6 +142,7 @@ input.txtin{flex:1;min-width:0;font:inherit;padding:7px 9px;border-radius:8px;bo
 <header>
   <img src="icon.png" alt="">
   <h1>BBTV <small style="font-size:11px;color:var(--mute);font-weight:400">發文機器人觀測</small><span id="robadge">外網唯讀</span></h1>
+  <button id="viewbtn">設定圖</button>
   <div id="conn"><span class="dot" id="conndot"></span><span id="conntext">連線中…</span><br><span id="clock"></span></div>
 </header>
 <main>
@@ -124,6 +150,13 @@ input.txtin{flex:1;min-width:0;font:inherit;padding:7px 9px;border-radius:8px;bo
   <div id="pair" class="pv" style="display:none"><h3>先配對一次</h3>
     <div class="note" style="margin:0 0 8px">在電腦的BBTV頁面最下面，用手機相機掃「手機 App」的 QR Code。或把那個連結貼在這裡：</div>
     <div class="row"><input id="pairin" placeholder="貼上連結或配對碼" style="flex:1;min-width:0;font:inherit;padding:7px 9px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--text)"><button id="pairgo">配對</button></div></div>
+  <div id="treeview">
+    <h2>機器人設定樹狀圖</h2>
+    <p class="note" style="margin-top:0">點有 ▸ 的方塊可以展開或收起。時間、開關、上次結果是即時的；「做什麼」和「規則」是白話整理，機器人的設定改過會標出來。</p>
+    <div class="chips" id="treechips"></div>
+    <div id="tree"></div>
+  </div>
+  <div id="mainview">
   <div id="stage"><canvas id="cv" width="240" height="160"></canvas></div>
   <p class="note">每張桌子是一隻發文機器人。點機器人或下面的列，看它的成效和貼文。</p>
 
@@ -176,6 +209,7 @@ input.txtin{flex:1;min-width:0;font:inherit;padding:7px 9px;border-radius:8px;bo
   <div class="row" style="align-items:flex-start;margin-top:14px">
     <img id="qrapp" alt="手機 App 的 QR Code" style="background:#fff;border-radius:8px;width:170px;height:170px;display:none">
     <div style="flex:1;min-width:200px"><b>手機 App（出門也能看，只能看）</b><div class="note" style="margin-top:2px">手機相機掃這個 → 開啟後 iPhone 按「分享 → 加入主畫面」，Android 按「安裝應用程式」。之後直接點桌面圖示，網址固定不會換。只需要掃這一次。</div><div id="appurl" class="url"></div><div class="note" id="pubnote"></div></div>
+  </div>
   </div>
   </div>
 </main>
@@ -582,6 +616,38 @@ setInterval(() => { if (!document.hidden) refresh(); }, 10000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 refresh();
 let phoneLoaded = false, foundLoaded = false;
+// ---------- settings tree view ----------
+let treeData = null, treeOpen = {}, treeBot = 'all';
+function treeNode(n, path) {
+  const li = el('li'), has = n.c && n.c.length, box = el('div', 'tr-n ' + (n.k || '') + (has ? ' has' : ''), n.t);
+  if (!(path in treeOpen)) treeOpen[path] = !!n.open;
+  if (treeOpen[path]) li.classList.add('open');
+  li.append(box);
+  if (has) {
+    box.onclick = () => { treeOpen[path] = !treeOpen[path]; li.classList.toggle('open'); };
+    const ul = el('ul', 'tr-ul'); n.c.forEach((c, i) => ul.append(treeNode(c, path + '/' + i + ':' + c.t.slice(0, 12)))); li.append(ul);
+  }
+  return li;
+}
+function renderTree() {
+  const box = $('#tree'), C = $('#treechips'); box.textContent = ''; C.textContent = '';
+  if (!treeData) { box.append(el('p', 'note', '讀取中…')); return; }
+  const chip = (label, id) => { const x = el('button', treeBot === id ? 'act' : '', label); x.onclick = () => { treeBot = id; renderTree(); }; C.append(x); };
+  chip('全部', 'all'); treeData.c.forEach(b => chip(b.t, b.t));
+  const all = el('button', '', '全部展開'); all.onclick = () => { const walk = (n, p) => { treeOpen[p] = true; (n.c || []).forEach((c, i) => walk(c, p + '/' + i + ':' + c.t.slice(0, 12))); }; walk(treeData, 'r'); renderTree(); };
+  const none = el('button', '', '全部收起'); none.onclick = () => { treeOpen = {}; renderTree(); };
+  C.append(el('span', '', '　'), all, none);
+  const ul = el('ul', 'tr-ul tr-root');
+  if (treeBot === 'all') ul.append(treeNode(treeData, 'r'));
+  else { const i = treeData.c.findIndex(b => b.t === treeBot); if (i < 0) { treeBot = 'all'; return renderTree(); } ul.append(treeNode(treeData.c[i], 'r/' + i + ':' + treeData.c[i].t.slice(0, 12))); }
+  box.append(ul);
+}
+async function loadTree() { try { treeData = await (await api('/api/settings')).json(); renderTree(); } catch (e) { if (!treeData) { $('#tree').textContent = ''; $('#tree').append(el('p', 'note', '讀不到設定，稍後再試。')); } } }
+$('#viewbtn').onclick = () => {
+  const on = document.body.classList.toggle('tree'); $('#viewbtn').textContent = on ? '看成效' : '設定圖'; window.scrollTo(0, 0);
+  if (on) { renderTree(); loadTree(); }
+};
+setInterval(() => { if (document.body.classList.contains('tree') && !document.hidden) loadTree(); }, 60000);
 function loadPhone() {
   phoneLoaded = true;
   fetch('/api/phone', {credentials: 'same-origin'}).then(r => r.json()).then(r => {
