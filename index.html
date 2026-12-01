@@ -351,7 +351,7 @@ function renderFleet() {
   }
   if (!S.fleet.length) { const r = el('tr'); const td = el('td', '', '還沒有機器人。'); td.colSpan = 4; r.append(td); t.append(r); }
   const old = S.fleet.map(b => b.updated_at).filter(Boolean).sort()[0];
-  $('#fleetnote').textContent = '點欄位名稱可排序。小長條是近 14 天每天發出的貼文拿到的瀏覽。互動＝讚＋留言＋轉發＋收藏。資料每 4 小時向 Buffer 讀一次（讀取會用掉機器人發文的用量，所以不能更頻繁）。' + (old ? '最舊的資料時間 ' + md(old) + '。' : '');
+  $('#fleetnote').textContent = '點欄位名稱可排序。小長條是近 14 天每天發出的貼文拿到的瀏覽。互動＝讚＋留言＋轉發＋收藏。資料每 6 小時向 Buffer 讀一次（讀取會用掉機器人發文的用量，所以不能更頻繁）。' + (old ? '最舊的資料時間 ' + md(old) + '。' : '');
 }
 function renderTrend(b) {
   const box = $('#trend'); box.textContent = '';
@@ -401,7 +401,8 @@ function renderDetail() {
   const A = $('#dataage'); A.textContent = '';
   const q = b.quota || {}, win = {'24h': '24 小時', '30d': '30 天', '15m': '15 分鐘'}[q.window] || '';
   A.append('資料時間 ' + (b.updated_at ? md(b.updated_at) : '還沒讀到') + (b.next_read ? '，下次自動讀取 ' + md(b.next_read) : '') + '。'
-    + (q.limit ? `Buffer 用量剩 ${q.remaining}／${q.limit}（${win}）。` : '') + (b.error ? ' ' + b.error + '。' : ''));
+    + (q.limit ? `Buffer 用量剩 ${q.remaining}／${q.limit}（${win}${q.reset_at && q.window !== '15m' ? '，' + md(new Date(q.reset_at * 1000).toISOString()) + ' 重算' : ''}）。` : '') + (b.error ? ' ' + b.error + '。' : '')
+    + (b.today_source === 'local' ? ' 今天的篇數改用機器人自己的排程紀錄；待發的貼文到點後由 Buffer 發出，這裡無法確認已發出。' : ''));
   const up = el('button', 'ctl', '立即更新'); up.style.marginLeft = '6px'; up.style.padding = '2px 8px';
   up.onclick = async () => { up.disabled = true; const r = await post('/api/bots/refresh', {id: b.id}); if (!r.ok) alert(r.error || '更新失敗'); postsAt = 0; await refresh(); };
   A.append(up);
