@@ -100,6 +100,8 @@ li:not(.open)>.tr-ul{display:none}
 .tr-n.root.has::before,.tr-n.bot.has::before{color:#141a33}
 .tr-n.group{background:var(--card2);font-weight:600}
 .tr-n.job{border-color:var(--info)}
+.tr-n.plat{border-color:var(--gold);background:var(--card2);font-weight:600}
+.tr-n.quote{white-space:pre-wrap;background:#0e1226;border-style:dashed;font-size:13px}
 .tr-n.job-off,.tr-n.off{color:var(--mute);border-style:dashed}
 .tr-n.rule,.tr-n.what,.tr-n.plain,.tr-n.acct{background:transparent}
 .tr-n.ai{border-color:var(--warn);color:var(--warn);background:transparent}
@@ -152,7 +154,7 @@ input.txtin{flex:1;min-width:0;font:inherit;padding:7px 9px;border-radius:8px;bo
     <div class="row"><input id="pairin" placeholder="貼上連結或配對碼" style="flex:1;min-width:0;font:inherit;padding:7px 9px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--text)"><button id="pairgo">配對</button></div></div>
   <div id="treeview">
     <h2>機器人設定樹狀圖</h2>
-    <p class="note" style="margin-top:0">點有 ▸ 的方塊可以展開或收起。時間、開關、上次結果是即時的；「做什麼」和「規則」是白話整理，機器人的設定改過會標出來。</p>
+    <p class="note" style="margin-top:0">點有 ▸ 的方塊可以展開或收起。每個平台點開可以看：發什麼內容、文案長什麼樣、配圖、不能做的事，還有最近一篇真的發出去的貼文。時間、開關、執行結果是即時的；內容說明是白話整理，機器人的設定改過會標出來。</p>
     <div class="chips" id="treechips"></div>
     <div id="tree"></div>
   </div>
@@ -165,6 +167,7 @@ input.txtin{flex:1;min-width:0;font:inherit;padding:7px 9px;border-radius:8px;bo
   <p class="note" id="fleetnote"></p>
 
   <h2 id="dtitle"></h2>
+  <p class="note" id="dataage" style="margin-top:0"></p>
   <div class="kpis" id="kpis"></div>
   <div id="trend"></div>
   <div class="scroll" style="margin-top:8px"><table id="byplat"></table></div>
@@ -196,7 +199,8 @@ input.txtin{flex:1;min-width:0;font:inherit;padding:7px 9px;border-radius:8px;bo
   <div class="ctl" id="addbox">
   <h2>新增機器人</h2>
   <div class="scroll"><table id="found"></table></div>
-  <p class="note">上面是這台 Mac 上找到、已經在用 Buffer 發文的機器人，按「加入」就開始觀察（只讀取貼文和成效，不會發文）。</p>
+  <div class="row" style="margin-top:8px"><button id="findgo">搜尋這台 Mac 上的機器人</button></div>
+  <p class="note">搜尋會列出已經在用 Buffer 發文的機器人，按「加入」就開始觀察（只讀取貼文和成效，不會發文）。搜尋和讀取都會用掉一點那隻機器人的 Buffer 用量。</p>
   <div class="row" style="margin-top:8px"><input class="txtin" id="newname" placeholder="名字（例如：新帳號）" style="flex:.6"><input class="txtin" id="newkey" placeholder="不在清單裡：貼上它的 Buffer API 金鑰" type="password" autocomplete="off"><button id="newgo">加入</button></div>
   </div>
 
@@ -310,7 +314,7 @@ function trend(b) {
   return el('span', d >= 0 ? 'up' : 'down', (d >= 0 ? ' ▲' : ' ▼') + Math.abs(d) + '%');
 }
 function todayText(b) {
-  if (b.status === 'unknown') return b.error || '讀取中…';
+  if (b.status === 'unknown') return b.error || '還沒讀到資料';
   const t = b.today, a = [];
   if (t.sent) a.push('發出 ' + t.sent); if (t.scheduled) a.push('待發 ' + t.scheduled); if (t.error) a.push('失敗 ' + t.error);
   return a.join('・') || '還沒發';
@@ -347,7 +351,7 @@ function renderFleet() {
   }
   if (!S.fleet.length) { const r = el('tr'); const td = el('td', '', '還沒有機器人。'); td.colSpan = 4; r.append(td); t.append(r); }
   const old = S.fleet.map(b => b.updated_at).filter(Boolean).sort()[0];
-  $('#fleetnote').textContent = '點欄位名稱可排序。小長條是近 14 天每天發出的貼文拿到的瀏覽。數字來自 Buffer，通常慢半天到一天。互動＝讚＋留言＋轉發＋收藏。' + (old ? '資料時間 ' + md(old) + '。' : '');
+  $('#fleetnote').textContent = '點欄位名稱可排序。小長條是近 14 天每天發出的貼文拿到的瀏覽。互動＝讚＋留言＋轉發＋收藏。資料每 4 小時向 Buffer 讀一次（讀取會用掉機器人發文的用量，所以不能更頻繁）。' + (old ? '最舊的資料時間 ' + md(old) + '。' : '');
 }
 function renderTrend(b) {
   const box = $('#trend'); box.textContent = '';
@@ -392,8 +396,15 @@ function renderDetail() {
   renderTrend(b);
   T.append(b.name, el('span', 'acc', b.accounts.map(a => (PN[a.platform] || a.platform) + ' @' + a.name + (a.disconnected ? '（已斷線）' : '')).join('　')));
   const rm = el('button', 'ctl', '移除'); rm.style.marginLeft = 'auto';
-  rm.onclick = async () => { if (!confirm(`把「${b.name}」從沙盒移除？\n只是不再觀察，機器人本身照常發文。`)) return; const r = await post('/api/bots/remove', {id: b.id}); if (!r.ok) alert(r.error); selected = null; refresh(); loadFound(true); };
+  rm.onclick = async () => { if (!confirm(`把「${b.name}」從 BBTV 移除？\n只是不再觀察，機器人本身照常發文。`)) return; const r = await post('/api/bots/remove', {id: b.id}); if (!r.ok) alert(r.error); selected = null; refresh(); loadFound(); };
   T.append(rm);
+  const A = $('#dataage'); A.textContent = '';
+  const q = b.quota || {}, win = {'24h': '24 小時', '30d': '30 天', '15m': '15 分鐘'}[q.window] || '';
+  A.append('資料時間 ' + (b.updated_at ? md(b.updated_at) : '還沒讀到') + (b.next_read ? '，下次自動讀取 ' + md(b.next_read) : '') + '。'
+    + (q.limit ? `Buffer 用量剩 ${q.remaining}／${q.limit}（${win}）。` : '') + (b.error ? ' ' + b.error + '。' : ''));
+  const up = el('button', 'ctl', '立即更新'); up.style.marginLeft = '6px'; up.style.padding = '2px 8px';
+  up.onclick = async () => { up.disabled = true; const r = await post('/api/bots/refresh', {id: b.id}); if (!r.ok) alert(r.error || '更新失敗'); postsAt = 0; await refresh(); };
+  A.append(up);
   const kpi = (v, label, extra) => { const d = el('div', 'kpi'); const s = el('b', '', v); if (extra) s.append(extra); d.append(s, el('span', '', label)); K.append(d); };
   kpi(String(b.today.sent), '今天已發'); kpi(String(b.today.scheduled), b.next_due ? '待發（下一篇 ' + hm(b.next_due) + '）' : '今天待發'); kpi(String(b.today.error), '今天失敗');
   kpi(n0(b.week.views), '7 天瀏覽', trend(b)); kpi(n0(b.week.eng), '7 天互動'); kpi(b.week.posts ? n0(b.week.views / b.week.posts) : '—', '平均每篇瀏覽');
@@ -412,7 +423,7 @@ function renderDetail() {
   chip('成效最好', fSort === 'top', () => { fSort = 'top'; renderDetail(); renderFeed(); renderInsights(); });
 }
 async function loadPosts(force) {
-  if (!selected) return; if (!force && postsFor === selected && Date.now() - postsAt < 60000) return;
+  if (!selected) return; if (!force && postsFor === selected && Date.now() - postsAt < 300000) return;
   const id = selected; if (postsFor !== id) { posts = []; $('#feed').textContent = ''; $('#feed').append(el('p', 'note', '讀取貼文中…')); }
   try { const r = await (await api('/api/bot?id=' + id)).json(); if (id !== selected) return; posts = r.posts || []; insights = r.insights || null; postsFor = id; postsAt = Date.now(); renderFeed(); renderInsights(); } catch (e) {}
 }
@@ -447,10 +458,10 @@ function renderFeed() {
     F.append(c);
   }
 }
-async function loadFound(fresh) {
+async function loadFound(search) {
   if (APP || !S || S.readonly) return;
   try {
-    const r = await (await api('/api/discover' + (fresh ? '?fresh=1' : ''))).json(), t = $('#found'); t.textContent = '';
+    const r = await (await api('/api/discover' + (search ? '?search=1' : ''))).json(), t = $('#found'); t.textContent = '';
     const h = el('tr'); ['帳號', ''].forEach(x => h.append(el('th', '', x))); t.append(h);
     const rest = r.found.filter(f => !f.added);
     for (const f of rest) {
@@ -459,9 +470,10 @@ async function loadFound(fresh) {
       b.onclick = async () => { const name = prompt('幫這隻機器人取個名字', f.accounts[0] ? f.accounts[0].name : ''); if (name === null) return; b.disabled = true; const x = await post('/api/bots/add', {ref_id: f.ref_id, name}); if (!x.ok) alert(x.error); else selected = x.id; await refresh(); loadFound(); };
       td.append(b); row.append(td); t.append(row);
     }
-    if (!rest.length) { const row = el('tr'); const td = el('td', '', '這台 Mac 上找到的都已經加入了。'); td.colSpan = 2; row.append(td); t.append(row); }
+    if (!rest.length) { const row = el('tr'); const td = el('td', '', search ? '這台 Mac 上找到的都已經加入了。' : '按下面的按鈕，找這台 Mac 上已經在用 Buffer 發文的機器人。'); td.colSpan = 2; row.append(td); t.append(row); }
   } catch (e) {}
 }
+$('#findgo').onclick = async () => { $('#findgo').disabled = true; await loadFound(true); $('#findgo').disabled = false; };
 $('#newgo').onclick = async () => {
   const key = $('#newkey').value.trim(); if (!key) { alert('請貼上 Buffer API 金鑰'); return; }
   $('#newgo').disabled = true; const x = await post('/api/bots/add', {key, name: $('#newname').value}); $('#newgo').disabled = false;
