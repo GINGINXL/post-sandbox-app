@@ -122,7 +122,7 @@ th.num{text-align:right}
 .post{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px}
 .post .meta{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--mute);flex-wrap:wrap}
 .badge{font-size:11px;font-weight:700;border-radius:5px;padding:1px 6px;color:#fff}
-.badge.ig{background:#c93c8a}.badge.threads{background:#3a3a44}.badge.x{background:#0f1419;border:1px solid #556}
+.badge.tiktok{background:#111;border:1px solid #25f4ee}.badge.ig{background:#c93c8a}.badge.threads{background:#3a3a44}.badge.x{background:#0f1419;border:1px solid #556}
 .post .body{display:flex;gap:10px;margin-top:6px}
 .post .body img{width:72px;height:72px;object-fit:cover;border-radius:6px;border:1px solid var(--line);flex:none;background:#0e1226}
 .post .txt{flex:1;min-width:0;white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.5;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;cursor:pointer}
@@ -304,7 +304,10 @@ cv.addEventListener('click', (e) => {
 });
 
 // ---------- fleet overview + one bot's results and posts ----------
-const PN = {ig: 'IG', threads: 'Threads', x: 'X'};
+const PN = {ig: 'IG', threads: 'Threads', x: 'X', tiktok: '抖音'};
+// one account = platform|name; when a bot has several accounts on one platform, show which one
+const acctLabel = (a, b) => (PN[a.platform] || a.platform) + (b && b.accounts.filter(x => x.platform === a.platform).length > 1 ? ' ' + (a.alias || a.name) : '');
+const akeyLabel = (k, b) => { const a = b && b.accounts.find(x => x.akey === k); return a ? acctLabel(a, b) : (PN[(k || '').split('|')[0]] || k); };
 const n0 = (v) => v >= 10000 ? (v / 10000).toFixed(1) + ' 萬' : Math.round(v).toLocaleString('en-US');
 let posts = [], postsFor = null, postsAt = 0, fPlat = 'all', fSort = 'new', openPosts = new Set();
 function trend(b) {
@@ -376,9 +379,9 @@ function renderInsights() {
     const t = $(id); t.textContent = '';
     const h = el('tr'); [['平台', ''], [first, ''], ['篇數', 'num'], ['平均瀏覽', 'num'], ['平均互動', 'num']].forEach(x => h.append(el('th', x[1], x[0]))); t.append(h);
     if (!rows || !rows.length) { const r = el('tr'); const td = el('td', '', insights ? '還沒有足夠的資料。' : '讀取中…'); td.colSpan = 5; r.append(td); t.append(r); return; }
-    for (const k of rows.filter(r => fPlat === 'all' || r.platform === fPlat)) {
+    for (const k of rows.filter(r => fPlat === 'all' || r.akey === fPlat)) {
       const r = el('tr', k.n < 3 ? 'thin' : '');
-      r.append(el('td', '', PN[k.platform] || k.platform), el('td', '', k.label + (k.n < 3 ? '（樣本少）' : '')), el('td', 'num', String(k.n)), el('td', 'num', n0(k.views)), el('td', 'num', k.eng.toFixed(1))); t.append(r);
+      r.append(el('td', '', akeyLabel(k.akey, cur())), el('td', '', k.label + (k.n < 3 ? '（樣本少）' : '')), el('td', 'num', String(k.n)), el('td', 'num', n0(k.views)), el('td', 'num', k.eng.toFixed(1))); t.append(r);
     }
   };
   fill('#kinds', insights && insights.kinds, '類型'); fill('#slots', insights && insights.slots, '時段');
@@ -394,7 +397,7 @@ function renderDetail() {
   $('#pipe').style.display = b && b.pipeline ? 'block' : 'none';
   if (!b) { $('#chips').textContent = ''; $('#feed').textContent = ''; $('#trend').textContent = ''; return; }
   renderTrend(b);
-  T.append(b.name, el('span', 'acc', b.accounts.map(a => (PN[a.platform] || a.platform) + ' @' + a.name + (a.disconnected ? '（已斷線）' : '')).join('　')));
+  T.append(b.name, el('span', 'acc', b.accounts.map(a => (PN[a.platform] || a.platform) + ' @' + a.name + (a.alias ? '（' + a.alias + '）' : '') + (a.disconnected ? '（已斷線）' : '')).join('　')));
   const rm = el('button', 'ctl', '移除'); rm.style.marginLeft = 'auto';
   rm.onclick = async () => { if (!confirm(`把「${b.name}」從 BBTV 移除？\n只是不再觀察，機器人本身照常發文。`)) return; const r = await post('/api/bots/remove', {id: b.id}); if (!r.ok) alert(r.error); selected = null; refresh(); loadFound(); };
   T.append(rm);
@@ -411,14 +414,14 @@ function renderDetail() {
   kpi(n0(b.week.views), '7 天瀏覽', trend(b)); kpi(n0(b.week.eng), '7 天互動'); kpi(b.week.posts ? n0(b.week.views / b.week.posts) : '—', '平均每篇瀏覽');
   const h = el('tr'); [['平台', ''], ['7 天篇數', 'num'], ['瀏覽', 'num'], ['互動', 'num'], ['平均每篇瀏覽', 'num']].forEach(x => h.append(el('th', x[1], x[0]))); P.append(h);
   for (const a of b.accounts) {
-    const d = b.platforms[a.platform] || {posts: 0, views: 0, eng: 0}, r = el('tr');
-    r.append(el('td', '', PN[a.platform] || a.platform), el('td', 'num', String(d.posts)), el('td', 'num', n0(d.views)), el('td', 'num', n0(d.eng)), el('td', 'num', d.posts ? n0(d.views / d.posts) : '—')); P.append(r);
+    const d = b.platforms[a.akey] || {posts: 0, views: 0, eng: 0}, r = el('tr');
+    r.append(el('td', '', acctLabel(a, b)), el('td', 'num', String(d.posts)), el('td', 'num', n0(d.views)), el('td', 'num', n0(d.eng)), el('td', 'num', d.posts ? n0(d.views / d.posts) : '—')); P.append(r);
   }
   $('#follownote').textContent = b.accounts.some(a => a.platform === 'ig') ? `IG 貼文 7 天帶來的新追蹤：${n0(b.week.follows || 0)}（Buffer 只提供 IG 單篇帶來的追蹤，不提供帳號總追蹤數）` : '';
   const C = $('#chips'); C.textContent = '';
   const chip = (label, on, fn) => { const x = el('button', on ? 'act' : '', label); x.onclick = fn; C.append(x); };
   chip('全部', fPlat === 'all', () => { fPlat = 'all'; renderDetail(); renderFeed(); renderInsights(); });
-  for (const a of b.accounts) chip(PN[a.platform] || a.platform, fPlat === a.platform, () => { fPlat = a.platform; renderDetail(); renderFeed(); renderInsights(); });
+  for (const a of b.accounts) chip(acctLabel(a, b), fPlat === a.akey, () => { fPlat = a.akey; renderDetail(); renderFeed(); renderInsights(); });
   C.append(el('span', '', '　'));
   chip('最新', fSort === 'new', () => { fSort = 'new'; renderDetail(); renderFeed(); renderInsights(); });
   chip('成效最好', fSort === 'top', () => { fSort = 'top'; renderDetail(); renderFeed(); renderInsights(); });
@@ -431,14 +434,14 @@ async function loadPosts(force) {
 const when = (p) => new Date(p.sent || p.due || 0).getTime();
 function renderFeed() {
   const F = $('#feed'); F.textContent = '';
-  let list = posts.filter(p => fPlat === 'all' || p.platform === fPlat);
+  let list = posts.filter(p => fPlat === 'all' || p.akey === fPlat);
   if (fSort === 'top') list = list.filter(p => p.status === 'sent').sort((a, b) => (b.views - a.views) || (b.eng - a.eng));
   else { const rank = {scheduled: 0, error: 1, sent: 1}; list = list.sort((a, b) => (rank[a.status] - rank[b.status]) || (a.status === 'scheduled' ? when(a) - when(b) : when(b) - when(a))); }
   if (!list.length) { F.append(el('p', 'note', postsFor === selected ? '沒有貼文。' : '讀取貼文中…')); return; }
   const best = (cur() || {}).best;
   for (const p of list.slice(0, 60)) {
     const c = el('div', 'post' + (openPosts.has(p.id) ? ' open' : '')), m = el('div', 'meta');
-    m.append(el('span', 'badge ' + p.platform, PN[p.platform] || p.platform));
+    m.append(el('span', 'badge ' + p.platform, akeyLabel(p.akey, cur())));
     const st = {sent: ['ok', '已發出'], scheduled: ['info', '待發'], error: ['bad', '失敗']}[p.status] || ['', p.status];
     m.append(el('span', 'dot ' + st[0]), st[1] + ' ' + md(p.sent || p.due) + (p.status === 'scheduled' ? countdown(p.due) : ''));
     if (p.media) m.append(el('span', '', '・' + (p.media === 'video' ? '影片' : p.media_n > 1 ? p.media_n + ' 張圖' : '圖片')));
