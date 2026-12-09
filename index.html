@@ -417,6 +417,13 @@ function renderDetail() {
     const d = b.platforms[a.akey] || {posts: 0, views: 0, eng: 0}, r = el('tr');
     r.append(el('td', '', acctLabel(a, b)), el('td', 'num', String(d.posts)), el('td', 'num', n0(d.views)), el('td', 'num', n0(d.eng)), el('td', 'num', d.posts ? n0(d.views / d.posts) : '—')); P.append(r);
   }
+  const pub = b.accounts.filter(a => a.public);
+  if (pub.length) {
+    const d = (v) => v == null ? '' : `（7 天 ${v >= 0 ? '+' : ''}${v}）`;
+    $('#follownote').textContent = pub.map(a => a.public.followers == null ? `${acctLabel(a, b)}：${a.public.error || '還沒讀到'}`
+      : `${acctLabel(a, b)}：粉絲 ${n0(a.public.followers)}${d(a.public.followers_7d)}・總按讚 ${n0(a.public.hearts)}${d(a.public.hearts_7d)}${a.public.error ? '（' + a.public.error + '，顯示上次的數字）' : ''}`).join('　｜　')
+      + `。抖音數字直接讀公開頁，每 2 小時一次，不經 Buffer；只有最新約 10 支影片的瀏覽數，單支影片沒有讚和留言數。資料時間 ${md(pub[0].public.at)}。`;
+  } else
   $('#follownote').textContent = b.accounts.some(a => a.platform === 'ig') ? `IG 貼文 7 天帶來的新追蹤：${n0(b.week.follows || 0)}（Buffer 只提供 IG 單篇帶來的追蹤，不提供帳號總追蹤數）` : '';
   const C = $('#chips'); C.textContent = '';
   const chip = (label, on, fn) => { const x = el('button', on ? 'act' : '', label); x.onclick = fn; C.append(x); };
@@ -455,7 +462,8 @@ function renderFeed() {
     if (p.status === 'sent') {
       const s = el('div', 'stats'), add = (label, v) => { const x = el('span'); x.append(label + ' ', el('b', '', n0(v))); s.append(x); };
       const fresh = !p.views && !p.eng && Date.now() - when(p) < 12 * 3600e3;      // Buffer has not reported yet
-      if (p.has_metrics && !fresh) { add('瀏覽', p.views); add('讚', p.likes); add('留言', p.comments); add('轉發', p.shares); if (p.saves) add('收藏', p.saves); if (p.follows) add('新追蹤', p.follows); }
+      if (p.views_only) add('瀏覽', p.views);
+      else if (p.has_metrics && !fresh) { add('瀏覽', p.views); add('讚', p.likes); add('留言', p.comments); add('轉發', p.shares); if (p.saves) add('收藏', p.saves); if (p.follows) add('新追蹤', p.follows); }
       else s.append(el('span', 'note', '成效還沒回來'));
       const a = link(p.link, '看貼文 ↗'); if (a) s.append(a); c.append(s);
     }
